@@ -49,7 +49,8 @@ circuitguard doctor
 # 4. 查看内置 16 条电气安全规则
 circuitguard rules
 
-# 5. 运行测试案例（只读审查 / 一键修复并复验）
+# 5. 运行测试案例（含真实 .eprj3 工程与离线闭环样例）
+circuitguard review ./cases/eprj3_real_power/cg-real-power.eprj3 --no-llm
 circuitguard review ./cases/case1_power_buck_charger/schematic.json --no-llm
 circuitguard fix ./cases/case1_power_buck_charger/schematic.json --auto --no-llm
 

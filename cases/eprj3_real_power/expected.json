@@ -1,0 +1,7 @@
+{
+  "description": "真实嘉立创EDA .eprj3 工程：C1(6.3V 接 12V -> R01) + R1(100R 0402 接 12V -> R02) + C2(25V 接 5V 正常对照)",
+  "expected_rules": [
+    "R01",
+    "R02"
+  ]
+}

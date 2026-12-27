@@ -15,3 +15,4 @@
 - **`format validate` 门禁修复器与 Web 工作台升级**（`027cfab`）：接入 `lceda-pro format validate --lenient` 校验门禁；Web 面板新增 KPI 卡片、电源树展示、历史 HTML 报告与一键 Benchmark；补齐 PDF 手册解析测试。
 - **真机全链路闭环集成测试与 E 盘存储收敛**（`5637dc6`、`3ab68a3`、`32a991b`）：新增硅基流动多模型配置；优先复用已登录桌面会话；全部临时文件与快照锁定在同盘；16/16 单元与真机闭环集成测试全部通过。
 - **极致打磨与参赛配套文档**（`897ab0f`）：优化 LLM 语义去重与 Prompt，DeepSeek-V3 / Qwen2.5-72B / GLM-4-32B 实测 100% 检出率、0 误报、100% 修复率；新增 `circuitguard rules` 命令与架构文档、演示脚本、社区试用帖。
+- **真实 `.eprj3` 测试工程与真机生成脚本**：通过已登录的嘉立创 EDA 桌面客户端自动构建真实 `.eprj3` 缺陷测试工程 `cases/eprj3_real_power/cg-real-power.eprj3`（通过 `lceda-pro format validate` 0 错误校验），接入 Web 下拉菜单并新增端到端审查+事务化修复自动化测试（17/17 全部通过）。

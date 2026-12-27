@@ -48,8 +48,14 @@ def api_cases() -> list[dict[str, str]]:
         return []
     out = []
     for d in sorted(cases_dir.iterdir()):
+        if not d.is_dir():
+            continue
+        eprj3s = list(d.glob("*.eprj3"))
+        if eprj3s:
+            out.append({"name": f"{d.name} (真实 .eprj3)", "path": str(eprj3s[0])})
+            continue
         sch = d / "schematic.json"
-        if d.is_dir() and sch.exists():
+        if sch.exists():
             out.append({"name": d.name, "path": str(sch)})
     return out
 
