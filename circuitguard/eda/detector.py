@@ -107,13 +107,13 @@ def detect_eda_cli(explicit_path: Optional[str] = None) -> Optional[EdaInstallat
 
     raw_candidates.extend(_registry_candidates())
 
-    # Common fallback paths on Windows / macOS / Linux
+    # Common fallback paths (prefer E:\比赛\嘉立创 workspace installation first)
     if os.name == "nt":
         for drive_path in (
-            Path(r"C:\Program Files\lceda-pro\lceda-pro.exe"),
-            Path(r"C:\Program Files\easyeda-pro\easyeda-pro.exe"),
             Path(r"E:\比赛\嘉立创\lceda-pro\lceda-pro.exe"),
             Path(r"E:\比赛\嘉立创\lceda-pro.exe"),
+            Path(r"C:\Program Files\lceda-pro\lceda-pro.exe"),
+            Path(r"C:\Program Files\easyeda-pro\easyeda-pro.exe"),
         ):
             if drive_path.exists():
                 raw_candidates.append((drive_path, "common"))

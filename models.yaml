@@ -1,6 +1,32 @@
-default_model: deepseek-chat
+default_model: siliconflow-deepseek
 
 models:
+  # ---- 硅基流动（同一个 SILICONFLOW_API_KEY 调用多家模型）----
+  siliconflow-deepseek:
+    vendor: SiliconFlow / DeepSeek
+    protocol: openai
+    model: deepseek-ai/DeepSeek-V3
+    base_url: https://api.siliconflow.cn/v1
+    api_key_env: SILICONFLOW_API_KEY
+    timeout: 60
+
+  siliconflow-qwen:
+    vendor: SiliconFlow / 阿里云 Qwen
+    protocol: openai
+    model: Qwen/Qwen2.5-72B-Instruct
+    base_url: https://api.siliconflow.cn/v1
+    api_key_env: SILICONFLOW_API_KEY
+    timeout: 60
+
+  siliconflow-glm:
+    vendor: SiliconFlow / 智谱 GLM
+    protocol: openai
+    model: THUDM/GLM-4-9B-Chat
+    base_url: https://api.siliconflow.cn/v1
+    api_key_env: SILICONFLOW_API_KEY
+    timeout: 60
+
+  # ---- 各厂商官方直连（可按需填入对应 Key 冲多厂商兼容性加分）----
   deepseek-chat:
     vendor: DeepSeek
     protocol: openai

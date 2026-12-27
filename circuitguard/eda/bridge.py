@@ -134,6 +134,18 @@ class EdaBridge:
     def session_list(self) -> CliResponse:
         return self._run_json(["session", "list"], tag="session_list", timeout=15.0)
 
+    def get_alive_user_session(self) -> Optional[str]:
+        """Return the sessionId of an already-open, logged-in user desktop window (if any)."""
+        resp = self.session_list()
+        if not resp.ok or not isinstance(resp.value, list):
+            return None
+        for s in resp.value:
+            if isinstance(s, dict) and s.get("status") == "alive" and s.get("origin") == "user":
+                sid = s.get("sessionId")
+                if sid:
+                    return str(sid)
+        return None
+
     def doc_api_search(self, keyword: str) -> CliResponse:
         return self._run_json(["doc", "api", "--search", keyword], tag=f"doc_search_{keyword}", timeout=20.0)
 
@@ -208,10 +220,15 @@ class EdaBridge:
         """Execute JS code inside the editor session via temporary --code-file."""
         tmp_dir = self.evidence_dir or (Path(__file__).resolve().parents[2] / "runs" / ".tmp")
         tmp_dir.mkdir(parents=True, exist_ok=True)
+        final_code = (
+            f"const args = {json.dumps(args_obj, ensure_ascii=False)};\n{js_code}"
+            if args_obj is not None
+            else js_code
+        )
         with tempfile.NamedTemporaryFile(
             mode="w", suffix=".js", encoding="utf-8", dir=str(tmp_dir), delete=False
         ) as tmp:
-            tmp.write(js_code)
+            tmp.write(final_code)
             tmp_path = Path(tmp.name)
 
         try:
@@ -222,8 +239,6 @@ class EdaBridge:
                 "--code-file",
                 tmp_path.as_posix(),
             ]
-            if args_obj is not None:
-                cli_args.extend(["--args", json.dumps(args_obj, ensure_ascii=False)])
             resp = self._run_json(cli_args, tag=tag, timeout=timeout)
             if not resp.ok:
                 raise EdaBridgeError(f"EDA invoke 失败 ({tag}): {resp.error or resp.raw}", resp.raw)

@@ -23,10 +23,13 @@ def test_live_eda_create_place_extract_patch_drc(tmp_path: Path):
     if not doc.ok or not (doc.value or {}).get("connected"):
         pytest.skip("JLCEDA Pro 桌面客户端未运行")
 
-    resp = bridge._run_json(["open", "--headless"], tag="open_live_demo", timeout=45.0)
-    assert resp.ok
-    sid = resp.value["sessionId"]
-    bridge._owned_sessions.add(sid)
+    # Prefer reusing the user's already-logged-in desktop session (never closed by cleanup!)
+    sid = bridge.get_alive_user_session()
+    if not sid:
+        resp = bridge._run_json(["open", "--headless"], tag="open_live_demo", timeout=45.0)
+        assert resp.ok
+        sid = resp.value["sessionId"]
+        bridge._owned_sessions.add(sid)
     proj_uuid = None
 
     try:
@@ -60,18 +63,10 @@ def test_live_eda_create_place_extract_patch_drc(tmp_path: Path):
             const schName = schInfo.name;
             const pageName = (schInfo.page && schInfo.page[0]) ? schInfo.page[0].name : 'P1';
 
-            let resDev = null;
-            for (let attempt = 0; attempt < 6; attempt++) {{
-                try {{
-                    const sysLib = await eda.lib_LibrariesList.getSystemLibraryUuid();
-                    const devs = await eda.lib_Device.search('0402', sysLib, undefined, undefined, 5, 1);
-                    if (devs && devs.length) {{ resDev = devs[0]; break; }}
-                }} catch (e) {{
-                    await new Promise((r) => setTimeout(r, 1000));
-                }}
-            }}
+            const devs = await eda.lib_Device.getByLcscIds(['C25905']);
+            const resDev = devs && devs[0];
             if (!resDev) {{
-                throw new Error('无法从系统库获取测试器件 0402');
+                throw new Error('无法从立创库获取测试器件 C25905');
             }}
             const addRes = await eda.sch_SourcePrimitiveComponent.add({{
                 projectId: uuid,
