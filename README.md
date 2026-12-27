@@ -1,4 +1,4 @@
-# CircuitGuard Agent（芯盾）
+# CircuitGuard 原理图审查与修复 Agent
 
 > 面向嘉立创 EDA 专业版的**跨芯片手册原理图深度审查与一键闭环修复独立 AI Agent**
 >

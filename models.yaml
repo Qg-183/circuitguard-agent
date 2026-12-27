@@ -10,35 +10,43 @@ models:
     timeout: 60
 
   qwen-plus:
-    vendor: Alibaba Qwen
+    vendor: 阿里云（通义千问）
     protocol: openai
     model: qwen-plus
     base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
     api_key_env: QWEN_API_KEY
     timeout: 60
 
-  gpt-4o-mini:
-    vendor: OpenAI
+  kimi-moonshot:
+    vendor: 月之暗面（Kimi）
     protocol: openai
-    model: gpt-4o-mini
-    base_url: https://api.openai.com/v1
-    api_key_env: OPENAI_API_KEY
+    model: moonshot-v1-8k
+    base_url: https://api.moonshot.cn/v1
+    api_key_env: KIMI_API_KEY
     timeout: 60
 
-  gemini-2.5-flash:
-    vendor: Google Gemini
+  zhipu-glm:
+    vendor: 智谱 AI（GLM）
     protocol: openai
-    model: gemini-2.5-flash
-    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
-    api_key_env: GEMINI_API_KEY
+    model: glm-4-plus
+    base_url: https://open.bigmodel.cn/api/paas/v4
+    api_key_env: ZHIPU_API_KEY
     timeout: 60
 
-  claude-sonnet:
-    vendor: Anthropic
-    protocol: anthropic
-    model: claude-sonnet-4-20250514
-    base_url: https://api.anthropic.com/v1
-    api_key_env: ANTHROPIC_API_KEY
+  doubao-ark:
+    vendor: 字节跳动（火山方舟 / 豆包）
+    protocol: openai
+    model: doubao-1-5-pro-32k-250115
+    base_url: https://ark.cn-beijing.volces.com/api/v3
+    api_key_env: ARK_API_KEY
+    timeout: 60
+
+  minimax-text:
+    vendor: MiniMax
+    protocol: openai
+    model: MiniMax-Text-01
+    base_url: https://api.minimax.chat/v1
+    api_key_env: MINIMAX_API_KEY
     timeout: 60
 
   ollama-local:
