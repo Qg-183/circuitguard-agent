@@ -1,0 +1,37 @@
+{
+  "project": {"uuid": "case3_usbc", "name": "case3_usbc_led"},
+  "schematics": [
+    {
+      "name": "Schematic1",
+      "pages": [
+        {
+          "name": "P1",
+          "components": [
+            {
+              "primitiveId": "j1",
+              "designator": "J1",
+              "name": "TYPE-C-16P",
+              "mpn": "TYPE-C-16P",
+              "pins": [
+                {"number": "A5", "name": "CC1", "net": null},
+                {"number": "B5", "name": "CC2", "net": null},
+                {"number": "A4", "name": "VBUS", "net": "5V"},
+                {"number": "A1", "name": "GND", "net": "GND"}
+              ]
+            },
+            {
+              "primitiveId": "led1",
+              "designator": "LED1",
+              "name": "LED_RED_0603",
+              "value": "LED_RED",
+              "pins": [
+                {"number": "1", "name": "A", "net": "5V"},
+                {"number": "2", "name": "K", "net": "GND"}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

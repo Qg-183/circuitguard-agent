@@ -1,0 +1,40 @@
+{
+  "project": {"uuid": "case2_mcu", "name": "case2_mcu_i2c_5v"},
+  "schematics": [
+    {
+      "name": "Schematic1",
+      "pages": [
+        {
+          "name": "P1",
+          "components": [
+            {
+              "primitiveId": "u1",
+              "designator": "U1",
+              "name": "ESP32-C3",
+              "mpn": "ESP32-C3",
+              "pins": [
+                {"number": "1", "name": "VDD", "net": "3V3"},
+                {"number": "2", "name": "GND", "net": "GND"},
+                {"number": "3", "name": "EN", "net": null},
+                {"number": "4", "name": "SDA", "net": "I2C_SDA"},
+                {"number": "5", "name": "SCL", "net": "I2C_SCL"},
+                {"number": "6", "name": "GPIO4", "net": "ECHO_SIG"}
+              ]
+            },
+            {
+              "primitiveId": "u2",
+              "designator": "U2",
+              "name": "HC-SR04",
+              "mpn": "HC-SR04",
+              "pins": [
+                {"number": "1", "name": "VCC", "net": "5V"},
+                {"number": "2", "name": "GND", "net": "GND"},
+                {"number": "3", "name": "ECHO", "net": "ECHO_SIG"}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

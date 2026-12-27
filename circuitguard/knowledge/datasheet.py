@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Optional
 
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF
 
 from circuitguard.knowledge.parts_db import PartSpec
 from circuitguard.llm.adapter import ModelAdapter

@@ -1,0 +1,4 @@
+{
+  "description": "正确对照工程（Type-C 5.1k 下拉完备、电容耐压充足），期望零误报",
+  "expected_rules": []
+}

@@ -1,0 +1,4 @@
+{
+  "description": "Type-C供电板：注入CC1/CC2漏接5.1k下拉(R09)、LED直连5V无限流电阻(R11)",
+  "expected_rules": ["R09", "R11"]
+}

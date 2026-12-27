@@ -1,0 +1,74 @@
+{
+  "project": {"uuid": "case1_power", "name": "case1_power_buck_charger"},
+  "schematics": [
+    {
+      "name": "Schematic1",
+      "pages": [
+        {
+          "name": "P1",
+          "components": [
+            {
+              "primitiveId": "u1",
+              "designator": "U1",
+              "name": "MP1584EN",
+              "mpn": "MP1584EN",
+              "pins": [
+                {"number": "1", "name": "VIN", "net": "12V"},
+                {"number": "2", "name": "FB", "net": "FB_NET"},
+                {"number": "3", "name": "EN", "net": "12V"},
+                {"number": "4", "name": "GND", "net": "GND"}
+              ]
+            },
+            {
+              "primitiveId": "r1",
+              "designator": "R1",
+              "value": "35k",
+              "pins": [
+                {"number": "1", "name": "1", "net": "3V3"},
+                {"number": "2", "name": "2", "net": "FB_NET"}
+              ]
+            },
+            {
+              "primitiveId": "r2",
+              "designator": "R2",
+              "value": "10k",
+              "pins": [
+                {"number": "1", "name": "1", "net": "FB_NET"},
+                {"number": "2", "name": "2", "net": "GND"}
+              ]
+            },
+            {
+              "primitiveId": "c1",
+              "designator": "C1",
+              "value": "10uF 6.3V",
+              "pins": [
+                {"number": "1", "name": "1", "net": "12V"},
+                {"number": "2", "name": "2", "net": "GND"}
+              ]
+            },
+            {
+              "primitiveId": "u2",
+              "designator": "U2",
+              "name": "TP4056",
+              "mpn": "TP4056",
+              "pins": [
+                {"number": "1", "name": "VCC", "net": "5V"},
+                {"number": "2", "name": "PROG", "net": "PROG_NET"},
+                {"number": "3", "name": "GND", "net": "GND"}
+              ]
+            },
+            {
+              "primitiveId": "r3",
+              "designator": "R3",
+              "value": "600R",
+              "pins": [
+                {"number": "1", "name": "1", "net": "PROG_NET"},
+                {"number": "2", "name": "2", "net": "GND"}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
