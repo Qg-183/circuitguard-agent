@@ -206,8 +206,10 @@ class EdaBridge:
         timeout: Optional[float] = None,
     ) -> CliResponse:
         """Execute JS code inside the editor session via temporary --code-file."""
+        tmp_dir = self.evidence_dir or (Path(__file__).resolve().parents[2] / "runs" / ".tmp")
+        tmp_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".js", encoding="utf-8", delete=False
+            mode="w", suffix=".js", encoding="utf-8", dir=str(tmp_dir), delete=False
         ) as tmp:
             tmp.write(js_code)
             tmp_path = Path(tmp.name)

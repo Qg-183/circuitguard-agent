@@ -121,7 +121,7 @@ def apply_patches_eprj3(
             )
         return graph, report
 
-    backup_root = Path(tempfile.mkdtemp(prefix="cg_eprj3_bak_"))
+    backup_root = Path(tempfile.mkdtemp(prefix=".cg_eprj3_bak_", dir=str(proj_dir.parent)))
     backup_proj = backup_root / proj_dir.name
     shutil.copytree(proj_dir, backup_proj)
     touched_files: set[Path] = set()

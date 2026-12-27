@@ -194,7 +194,7 @@ def apply_patches_live(
             )
         return report
 
-    backup_root = Path(tempfile.mkdtemp(prefix="cg_backup_"))
+    backup_root = Path(tempfile.mkdtemp(prefix=".cg_backup_", dir=str(project_dir.parent)))
     backup_proj = backup_root / project_dir.name
     shutil.copytree(project_dir, backup_proj)
 
