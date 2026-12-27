@@ -89,6 +89,37 @@ def bench(
 
 
 @app.command()
+def rules() -> None:
+    """列出内置的 16 条确定性电气安全规则（R01–R16）。"""
+    rule_catalog = [
+        ("R01", "致命/错误", "电容耐压降额不足", "陶瓷 1.5x / 钽电容 2.0x 降额校验 + 自动升级标准耐压"),
+        ("R02", "致命/错误", "电阻功耗超过降额上限", "按封装额定功率 50% 降额精确计算 P=V²/R"),
+        ("R03", "致命", "DC-DC/LDO 反馈分压错误", "Vout=Vfb*(1+R1/R2) 偏差 >3% 自动反算 E96 标准阻值"),
+        ("R04", "致命/错误", "稳压器输入超限 / 压差不足", "Vin_max 与 LDO Vdropout 裕量核查"),
+        ("R05", "错误", "I2C 总线缺少上拉电阻", "识别 SDA/SCL（排除 SPI 双模），自动补齐 4.7kΩ"),
+        ("R06", "警告", "I2C 上拉阻值不合理", "校验是否在 1kΩ–20kΩ 区间"),
+        ("R07", "致命", "跨电压域直连冲突", "检测 5V 驱动直连非 5V 容忍 3.3V IO 引脚"),
+        ("R08", "错误", "关键控制引脚悬空", "核查 EN/NRST/BOOT/CE 等必接引脚悬空"),
+        ("R09", "错误", "Type-C CC1/CC2 缺 5.1k 下拉", "核查 USB-C Sink Rd 5.1kΩ (±5%) 下拉电阻"),
+        ("R10", "警告", "芯片供电缺少去耦电容", "核查 MCU/传感器 VDD 对地 0.1µF 级去耦"),
+        ("R11", "致命", "LED 缺少限流电阻", "检测 LED 直连电源轨并计算推荐限流阻值"),
+        ("R12", "致命", "芯片电源/地引脚未连接", "多 VDD/GND 引脚完整供电核查"),
+        ("R13", "致命", "充电芯片 PROG 电流超标", "如 TP4056 I=1200/R_PROG 超 1.0A 自动修正为 1.2k"),
+        ("R14", "警告", "晶振负载电容不匹配", "计算 Ceff=(C1*C2)/(C1+C2)+3pF 偏差 >25%"),
+        ("R15", "致命", "CH340 5V 供电 V3 引脚误接", "5V 下 V3 误接 5V 检测（应接 0.1µF 退耦到地）"),
+        ("R16", "错误", "重复器件位号", "检测原理图中重复位号防止网表/BOM 映射冲突"),
+    ]
+    table = Table(title="CircuitGuard 确定性规则目录（R01–R16）")
+    table.add_column("ID", style="cyan")
+    table.add_column("严重度")
+    table.add_column("规则名称")
+    table.add_column("检查与自动修复逻辑")
+    for rid, sev, name, desc in rule_catalog:
+        table.add_row(rid, sev, name, desc)
+    console.print(table)
+
+
+@app.command()
 def web(
     host: str = typer.Option("127.0.0.1", "--host"),
     port: int = typer.Option(8765, "--port"),

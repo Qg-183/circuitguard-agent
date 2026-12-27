@@ -21,10 +21,18 @@ models:
   siliconflow-glm:
     vendor: SiliconFlow / 智谱 GLM
     protocol: openai
-    model: THUDM/GLM-4-9B-Chat
+    model: THUDM/GLM-4-32B-0414
     base_url: https://api.siliconflow.cn/v1
     api_key_env: SILICONFLOW_API_KEY
-    timeout: 60
+    timeout: 45
+
+  siliconflow-kimi:
+    vendor: SiliconFlow / 月之暗面 Kimi
+    protocol: openai
+    model: moonshotai/Kimi-K2.7-Code
+    base_url: https://api.siliconflow.cn/v1
+    api_key_env: SILICONFLOW_API_KEY
+    timeout: 90
 
   # ---- 各厂商官方直连（可按需填入对应 Key 冲多厂商兼容性加分）----
   deepseek-chat:

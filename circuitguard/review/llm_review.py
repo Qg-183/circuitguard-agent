@@ -14,8 +14,9 @@ REVIEW_SYSTEM_PROMPT = """你是资深硬件审图专家。你将收到一个嘉
 请重点排查确定性规则**未覆盖**的跨器件语义错误（例如：CH340 V3引脚在5V/3.3V下接法错误、TX/RX直连未交叉、芯片引脚功能接错、缺少关键外围电路等）。
 
 严格要求：
-1. 不要重复已经检出的规则问题。
-2. 只输出严格 JSON 数组，每项格式：
+1. 绝对不要重复 `already_found` 中已检出器件/网络的同类问题。
+2. 只报告会导致电路**无法工作或烧毁器件**的明确电气错误；对于可选增强项（如“建议加TVS/ESD/保险丝”），不要误报为错误，如无明确新故障请直接返回空数组 []。
+3. 只输出严格 JSON 数组，每项格式：
 [
   {
     "title": "简短问题标题",
@@ -98,9 +99,21 @@ def run_llm_semantic_review(
         "警告": Severity.WARNING,
         "建议": Severity.INFO,
     }
+    # Deduplicate against deterministic findings on the same designator/net
+    existing_keys = {
+        (f.location.designator.upper(), f.location.net.upper())
+        for f in existing_findings
+        if f.location.designator or f.location.net
+    }
+    existing_des = {f.location.designator.upper() for f in existing_findings if f.location.designator}
+
     findings: list[Finding] = []
     for idx, item in enumerate(resp.parsed_json, start=1):
         if not isinstance(item, dict):
+            continue
+        des = str(item.get("designator") or "").strip()
+        net = str(item.get("net") or "").strip()
+        if (des.upper(), net.upper()) in existing_keys or (des and des.upper() in existing_des and not net):
             continue
         quote = str(item.get("quote") or "").strip()
         raw_sev = sev_map.get(str(item.get("severity") or "建议"), Severity.INFO)

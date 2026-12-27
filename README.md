@@ -6,56 +6,81 @@
 
 ## 项目简介
 
-硬件打板前，原理图中的低级电气错误（如电容耐压降额不足、DC-DC 反馈分压算错、I2C 漏上拉电阻、3.3V/5V 电平域冲突、Type-C CC 电阻漏接、使能/复位引脚悬空）往往无法被传统连通性 ERC 发现，直接导致回板无法工作甚至冒烟返工。
+硬件打板前，传统 ERC 仅检查连通性（悬空、短路等），无法发现器件电气语义错误（如电容耐压降额不足、DC-DC 反馈分压阻值算错、I2C 漏上拉电阻、3.3V/5V 跨电压域直连冲突、Type-C CC 引脚漏接 5.1kΩ 下拉、充电芯片 PROG 电流超标、CH340 V3 误接等）。
 
-**CircuitGuard Agent** 通过嘉立创 EDA 专业版内置 CLI（`lceda-pro`）实质接入本地 `.eprj3` 工程，结合 **确定性电气规则引擎 + 芯片手册（Datasheet）结构化解析 + 多模型 LLM 跨器件语义审查 + 事务级原地修复与二次复验**，形成完整工程闭环：
+**CircuitGuard（芯盾）** 通过嘉立创 EDA 专业版内置 CLI（`lceda-pro`）实质接入本地 `.eprj3` 工程，采用 **“确定性计算 + LLM 语义推理”双核架构**，实现端到端工程闭环：
 
 ```text
-连接 EDA CLI → 提取电路语义图 → 解析芯片手册 → 双核审查定位 → 事务化原地修复 → 复验 ERC / 自动回滚 → 输出证据报告
+连接 EDA CLI (或自动降级原生 .eprj3 解析) → 提取电路语义图与电源树 → 解析芯片手册 → 16 条规则 + 多模型语义审查 → 事务化原地修复 → 双屏障同步复验 / 自动回滚 → 输出 Markdown & HTML 报告与 JSON 证据
 ```
 
-## 核心特性
+## 核心亮点
 
-- **双核审查引擎**：耐压降额、电阻功耗、分压公式、上拉阻值、充电电流等数值由 Python 确定性规则精确计算（R01–R14）；跨器件拓扑与手册约束由 LLM 深度语义审查，每条结论强制附带证据。
-- **事务级原地闭环修复**：通过 `SCH_Source*` API 在原工程上修改参数、补齐器件/网络标签或 NC 标记，修改前自动快照、修完等待 `waitForAllDocsConsistent()` 后重跑 ERC + 二次审查，引入新问题自动回滚。
-- **多模型横向基准评测**：统一适配 DeepSeek、通义千问、OpenAI、Gemini、Claude、Ollama 本地模型，支持 `circuitguard bench` 一键用同一版本与同一组用例横向验证多家厂商模型。
-- **独立运行**：提供命令行（CLI）与本地 Web 面板，无需依赖第三方付费 Agent 宿主。
+- **双核审查引擎（杜绝大模型算错与幻觉）**：
+  - 内置 **16 条确定性电气安全规则（R01–R16）**，所有耐压、功耗、分压（自动反算 E96 标准阻值）、充电电流、晶振等效电容均由 Python 精确计算；
+  - LLM 专注跨器件语义逻辑与手册审查，**强制附带证据引用并自动去重**，无证据项自动降级。
+- **双通道实质接入 + 事务级安全修复**：
+  - 实时通道复用已登录的嘉立创 EDA 桌面会话，调用 `SCH_Source*` 接口原地写回并严格执行 `waitForPersistReady` + `waitForAllDocsConsistent` 双屏障；
+  - 离线通道支持原生 `.eprj3`/`.esch2` 解析（实测官方 294 器件四层板仅需 0.3s）与 `lceda-pro format validate` 门禁写回；
+  - 所有修改前自动创建同盘快照，复验 DRC/规则若引入新违例自动回滚。
+- **独立运行 + 可视化工作台**：自带 Typer+Rich CLI 与 FastAPI 本地 Web 面板（KPI 卡片、电源树电压域、一键修复、历史 HTML 报告、多模型 Benchmark）。
 
 ## 环境要求
 
 - Python 3.11+
-- 嘉立创 EDA 专业版桌面客户端（建议 `4.1.128+`，半离线模式）
+- 嘉立创 EDA 专业版桌面客户端（建议 `4.1.128+`，实测 `4.1.140`）
 
-## 快速开始
+## 快速开始与复现步骤
 
 ```bash
-# 1. 创建虚拟环境并安装
+# 1. 克隆仓库并安装
+git clone https://github.com/Qg-183/circuitguard-agent.git
+cd circuitguard-agent
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
 
-# 2. 配置模型 API Key（可选，不配置也可运行确定性规则引擎）
+# 2. 配置模型 API Key（复制模板，填入硅基流动或各厂商直连 Key；不配置也可运行确定性规则引擎）
 copy .env.example .env
 
-# 3. 检查本地嘉立创 EDA CLI 连通性
+# 3. 检查本地嘉立创 EDA CLI 连通性与核心 API
 circuitguard doctor
 
-# 4. 审查工程（只读预览）
-circuitguard review ./cases/case1_power_buck
+# 4. 查看内置 16 条电气安全规则
+circuitguard rules
 
-# 5. 执行事务化原地修复与二次复验（默认预览确认，--auto 自动执行）
-circuitguard fix ./cases/case1_power_buck
+# 5. 运行测试案例（只读审查 / 一键修复并复验）
+circuitguard review ./cases/case1_power_buck_charger/schematic.json --no-llm
+circuitguard fix ./cases/case1_power_buck_charger/schematic.json --auto --no-llm
 
-# 6. 多模型横向实测
-circuitguard bench --cases ./cases
+# 6. 运行多模型横向评测（复现 bench/report.md）
+circuitguard bench --cases ./cases --models siliconflow-deepseek,siliconflow-qwen,siliconflow-glm
 
-# 7. 启动本地 Web 可视化面板
+# 7. 启动本地 Web 可视化工作台（http://127.0.0.1:8765）
 circuitguard web
+
+# 8. 运行全套单元 + 真机闭环集成测试
+pytest tests/ -v
 ```
 
-## 目标验收表
+## 实测结果（多模型横向 Benchmark）
 
-详见 [ACCEPTANCE.md](./ACCEPTANCE.md)。
+完整评测记录见 [bench/report.md](./bench/report.md)：
+
+| 厂商 | 模型名称及版本 | 用例数 | 预设缺陷检出率 | 对照工程误报数 | 自动修复成功率 | 验证状态 |
+|---|---|---|---|---|---|---|
+| Built-in RuleEngine | `R01-R16 v0.1.0` | 4 | **100.0% (9/9)** | **0** | **100.0% (10/10)** | **PASS** |
+| SiliconFlow / DeepSeek | `deepseek-ai/DeepSeek-V3` | 4 | **100.0% (9/9)** | **0** | **100.0% (10/10)** | **PASS** |
+| SiliconFlow / 阿里云 Qwen | `Qwen/Qwen2.5-72B-Instruct` | 4 | **100.0% (9/9)** | **0** | **100.0% (10/10)** | **PASS** |
+| SiliconFlow / 智谱 GLM | `THUDM/GLM-4-32B-0414` | 4 | **100.0% (9/9)** | **0** | **100.0% (10/10)** | **PASS** |
+
+## 配套文档与验收表
+
+- **目标验收表**：[ACCEPTANCE.md](./ACCEPTANCE.md)
+- **多模型横向评测报告**：[bench/report.md](./bench/report.md)
+- **技术架构说明**：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- **演示视频录制脚本**：[docs/DEMO_SCRIPT.md](./docs/DEMO_SCRIPT.md)
+- **开源社区试用帖**：[docs/COMMUNITY_POST.md](./docs/COMMUNITY_POST.md)
 
 ## 开源协议
 
