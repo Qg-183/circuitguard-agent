@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Optional
@@ -16,10 +18,16 @@ def _discover_cases(cases_dir: Path) -> list[tuple[str, Path, dict[str, Any]]]:
     for case_folder in sorted(cases_dir.iterdir()):
         if not case_folder.is_dir():
             continue
-        sch = case_folder / "schematic.json"
         exp = case_folder / "expected.json"
-        if sch.exists() and exp.exists():
-            expected = json.loads(exp.read_text(encoding="utf-8"))
+        if not exp.exists():
+            continue
+        expected = json.loads(exp.read_text(encoding="utf-8"))
+        eprj3s = list(case_folder.glob("*.eprj3"))
+        if eprj3s:
+            cases.append((case_folder.name, eprj3s[0], expected))
+            continue
+        sch = case_folder / "schematic.json"
+        if sch.exists():
             cases.append((case_folder.name, sch, expected))
     return cases
 
@@ -58,7 +66,22 @@ def run_benchmark(
         t0 = time.perf_counter()
 
         for _, sch_path, expected in cases:
-            summary = orch.run(sch_path, auto_fix=True, dry_run=False, enable_llm=use_llm)
+            run_target = sch_path
+            tmp_bench_dir: Optional[Path] = None
+            # For real .eprj3 projects, benchmark on an isolated copy inside runs/.tmp_bench
+            # so repo test fixtures are never mutated in place.
+            if sch_path.suffix.lower() == ".eprj3":
+                tmp_root = Path("runs") / ".tmp_bench"
+                tmp_root.mkdir(parents=True, exist_ok=True)
+                tmp_bench_dir = Path(tempfile.mkdtemp(prefix="case_", dir=str(tmp_root)))
+                work_proj = tmp_bench_dir / sch_path.parent.name
+                shutil.copytree(sch_path.parent, work_proj)
+                run_target = work_proj / sch_path.name
+            try:
+                summary = orch.run(run_target, auto_fix=True, dry_run=False, enable_llm=use_llm)
+            finally:
+                if tmp_bench_dir and tmp_bench_dir.exists():
+                    shutil.rmtree(tmp_bench_dir, ignore_errors=True)
             if use_llm and any("LLM 审查调用失败" in w for w in summary.warnings):
                 llm_errors += 1
             exp_rules = set(expected.get("expected_rules") or [])
@@ -99,11 +122,14 @@ def run_benchmark(
         if cmd_models
         else "circuitguard bench --cases ./cases"
     )
+    n_eprj3 = sum(1 for _, p, _ in cases if p.suffix.lower() == ".eprj3")
+    n_clean = sum(1 for _, _, e in cases if not (e.get("expected_rules") or []))
+    n_defect = len(cases) - n_clean
     lines = [
         "# CircuitGuard 原理图审查与修复 Agent — 多模型横向评测报告",
         "",
         f"- **作品版本**: `v0.1.0`",
-        f"- **测试集目录**: `{cases_dir}`（共 {len(cases)} 个用例：3 个缺陷注入工程 + 1 个零缺陷对照工程）",
+        f"- **测试集目录**: `{cases_dir}`（共 {len(cases)} 个用例：含 {n_eprj3} 个真实 `.eprj3` 工程；{n_defect} 个缺陷注入工程 + {n_clean} 个零缺陷对照工程）",
         f"- **复现命令**: `{repro_cmd}`",
         "",
         "| 厂商 | 模型名称及版本 | 用例数 | 预设缺陷检出率 | 对照工程误报数 | 自动修复成功率 | 总耗时 (ms) | 验证状态 |",

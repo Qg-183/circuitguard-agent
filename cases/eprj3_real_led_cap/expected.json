@@ -1,0 +1,7 @@
+{
+  "description": "真实 .eprj3 工程：LED1 直连 5V-GND 无限流电阻(R11) + C1 6.3V 电容接 5V 降额不足(R01)",
+  "expected_rules": [
+    "R01",
+    "R11"
+  ]
+}

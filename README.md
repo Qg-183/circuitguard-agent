@@ -70,10 +70,10 @@ pytest tests/ -v
 
 | 厂商 | 模型名称及版本 | 用例数 | 预设缺陷检出率 | 对照工程误报数 | 自动修复成功率 | 验证状态 |
 |---|---|---|---|---|---|---|
-| Built-in RuleEngine | `R01-R16 v0.1.0` | 4 | **100.0% (9/9)** | **0** | **100.0% (10/10)** | **PASS** |
-| SiliconFlow / DeepSeek | `deepseek-ai/DeepSeek-V3` | 4 | **100.0% (9/9)** | **0** | **100.0% (10/10)** | **PASS** |
-| SiliconFlow / 阿里云 Qwen | `Qwen/Qwen2.5-72B-Instruct` | 4 | **100.0% (9/9)** | **0** | **100.0% (10/10)** | **PASS** |
-| SiliconFlow / 智谱 GLM | `THUDM/GLM-4-32B-0414` | 4 | **100.0% (9/9)** | **0** | **100.0% (10/10)** | **PASS** |
+| Built-in RuleEngine | `R01-R16 v0.1.0` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
+| SiliconFlow / DeepSeek | `deepseek-ai/DeepSeek-V3` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
+| SiliconFlow / 阿里云 Qwen | `Qwen/Qwen2.5-72B-Instruct` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
+| SiliconFlow / 智谱 GLM | `THUDM/GLM-4-32B-0414` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
 
 ## 配套文档与验收表
 

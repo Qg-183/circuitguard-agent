@@ -1,0 +1,4 @@
+{
+  "description": "真实 .eprj3 正确对照工程（25V 电容 + 5.1k 电阻接 5V-GND），期望零误报",
+  "expected_rules": []
+}

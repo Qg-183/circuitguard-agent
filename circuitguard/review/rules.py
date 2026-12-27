@@ -143,6 +143,8 @@ class RuleEngine:
             rated = parse_package_power(comp.footprint, comp.properties)
             limit = rated * 0.5
             if power > limit:
+                r_min = nearest_standard_value((dv * dv) / limit, E24_BASE)
+                r_str = format_resistance(r_min)
                 out.append(
                     Finding(
                         id=self._next_id("R02"),
@@ -162,7 +164,13 @@ class RuleEngine:
                         ),
                         evidence=Evidence(
                             source="deterministic_calc",
-                            calculation=f"P = {dv:.2f}² / {ohms:g} = {power:.4f}W > 0.5 × {rated:g}W",
+                            calculation=f"P = {dv:.2f}² / {ohms:g} = {power:.4f}W > 0.5 × {rated:g}W; 安全最小阻值 ≥ {r_str}",
+                        ),
+                        fix=PatchOp(
+                            action="update_value",
+                            summary=f"将 {comp.designator} 阻值调整至安全功耗区间 {r_str}（或升级封装功率）",
+                            target={"designator": comp.designator, "primitiveId": comp.primitive_id},
+                            payload={"properties": {"Value": r_str}},
                         ),
                     )
                 )
