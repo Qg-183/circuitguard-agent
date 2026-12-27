@@ -10,6 +10,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from circuitguard.eda.bridge import EdaBridge, EdaBridgeError
+from circuitguard.fix.eprj3_patcher import apply_patches_eprj3
 from circuitguard.fix.executor import FixReport, apply_patches_live, apply_patches_offline
 from circuitguard.graph.eprj3_parser import load_graph_from_eprj3
 from circuitguard.graph.extractor import build_graph_from_raw, load_graph_from_json_file
@@ -151,8 +152,15 @@ class CircuitGuardOrchestrator:
             # ---- 4. Plan / Execute / Verify ----
             if auto_fix or not dry_run:
                 summary.state_trace.append("ExecuteFix")
-                if summary.mode in ("offline_json", "native_eprj3"):
+                if summary.mode == "offline_json":
                     fixed_graph, fix_report = apply_patches_offline(graph, all_findings, dry_run=dry_run)
+                    (ev_dir / "step03_fixed_graph.json").write_text(
+                        fixed_graph.model_dump_json(indent=2), encoding="utf-8"
+                    )
+                elif summary.mode == "native_eprj3":
+                    fixed_graph, fix_report = apply_patches_eprj3(
+                        target, graph, all_findings, dry_run=dry_run, bridge=bridge
+                    )
                     (ev_dir / "step03_fixed_graph.json").write_text(
                         fixed_graph.model_dump_json(indent=2), encoding="utf-8"
                     )

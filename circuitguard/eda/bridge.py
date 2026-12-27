@@ -137,6 +137,13 @@ class EdaBridge:
     def doc_api_search(self, keyword: str) -> CliResponse:
         return self._run_json(["doc", "api", "--search", keyword], tag=f"doc_search_{keyword}", timeout=20.0)
 
+    def format_validate(self, file_path: str | Path, lenient: bool = True) -> CliResponse:
+        """Run `lceda-pro format validate` on an .esch2/.epcb2/.epan2 source file (works offline)."""
+        args = ["format", "validate", "--file", Path(file_path).resolve().as_posix()]
+        if lenient:
+            args.append("--lenient")
+        return self._run_json(args, tag="format_validate", timeout=30.0)
+
     def verify_required_apis(self) -> dict[str, bool]:
         """Verify that key APIs exist in the installed client version."""
         checks = {
