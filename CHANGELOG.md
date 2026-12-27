@@ -1,0 +1,17 @@
+# CircuitGuard 开发日志（CHANGELOG）
+
+> 仓库：https://github.com/Qg-183/circuitguard-agent · `#嘉立创EDA AI生态热身赛`
+
+## v0.1.0（2026-12-27）
+
+- **工程初始化与环境规范**（`fc9e9a2`）：搭建独立 Python Agent 工程骨架、`.gitignore`、`.env.example`、`models.yaml`、`ACCEPTANCE.md` 与 `README.md`。
+- **嘉立创 EDA CLI 桥接层**（`372e2ab`）：实现 `lceda-pro` 自动探测、`doctor`/`mode`/`doc api` 校验、安全会话管理及 `extract_schematic.js`、`run_drc.js`、`apply_patch.js` 编辑器模板。
+- **电路语义图与确定性规则引擎**（`c7a6ada`）：实现 `DesignGraph`、`PowerTree` 电压域推断、E24/E96 标准值求解、内置器件库与 R01–R14 确定性电气安全规则。
+- **多模型适配与 Datasheet 解析**（`2d3c7f2`）：实现 OpenAI 兼容 / Anthropic / Ollama 统一适配、PyMuPDF 手册关键页提取缓存及强制证据校验的 LLM 语义审查。
+- **事务化修复器、状态机与 CLI**（`e784e43`）：实现快照备份与自动回滚修复器、状态机调度器与 Typer+Rich 命令行工具。
+- **测试用例、Benchmark 与 Web 面板**（`e5cfe8f`）：新增 4 套可运行测试工程、多模型横向评测工具与 FastAPI 本地可视化工作台。
+- **立项对齐与多厂商配置**（`fc9edc3`）：同步立项标题与 6 家计划接入大模型厂商配置。
+- **原生 `.eprj3`/`.esch2` 解析与 R15–R16 规则**（`34667f2`）：实现 2D 坐标变换 + Union-Find 网表重建，实测官方 7.6MB 四层板 0.3s 提取 294 器件/74 网络；新增 R15/R16、独立 `report.html` 与异常降级测试。
+- **`format validate` 门禁修复器与 Web 工作台升级**（`027cfab`）：接入 `lceda-pro format validate --lenient` 校验门禁；Web 面板新增 KPI 卡片、电源树展示、历史 HTML 报告与一键 Benchmark；补齐 PDF 手册解析测试。
+- **真机全链路闭环集成测试与 E 盘存储收敛**（`5637dc6`、`3ab68a3`、`32a991b`）：新增硅基流动多模型配置；优先复用已登录桌面会话；全部临时文件与快照锁定在同盘；16/16 单元与真机闭环集成测试全部通过。
+- **极致打磨与参赛配套文档**（`897ab0f`）：优化 LLM 语义去重与 Prompt，DeepSeek-V3 / Qwen2.5-72B / GLM-4-32B 实测 100% 检出率、0 误报、100% 修复率；新增 `circuitguard rules` 命令与架构文档、演示脚本、社区试用帖。
