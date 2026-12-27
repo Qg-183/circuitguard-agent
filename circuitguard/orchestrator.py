@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from circuitguard.eda.bridge import EdaBridge, EdaBridgeError
 from circuitguard.fix.executor import FixReport, apply_patches_live, apply_patches_offline
+from circuitguard.graph.eprj3_parser import load_graph_from_eprj3
 from circuitguard.graph.extractor import build_graph_from_raw, load_graph_from_json_file
 from circuitguard.graph.model import DesignGraph
 from circuitguard.knowledge.datasheet import parse_datasheet_to_spec
@@ -88,19 +89,25 @@ class CircuitGuardOrchestrator:
                 graph = load_graph_from_json_file(target)
             else:
                 summary.state_trace.append("Connect(live_eda)")
-                bridge = EdaBridge(evidence_dir=ev_dir)
-                doc_resp = bridge.doctor()
-                if not doc_resp.ok or not (doc_resp.value or {}).get("connected"):
-                    summary.state_trace.append("Diagnose(editor_not_connected)")
+                try:
+                    bridge = EdaBridge(evidence_dir=ev_dir)
+                    doc_resp = bridge.doctor()
+                    if doc_resp.ok and (doc_resp.value or {}).get("connected"):
+                        session_id = bridge.open_project(target)
+                        summary.state_trace.append("Extract(live_eda)")
+                        ext_resp = bridge.invoke_template(session_id, "extract_schematic.js")
+                        graph = build_graph_from_raw(ext_resp.value or {}, project_path=str(target))
+                except EdaBridgeError as exc:
+                    summary.warnings.append(f"实时 EDA CLI 不可用（{exc}），尝试切换本地 .eprj3 原生解析。")
+
+                # Seamless fallback to native .eprj3/.esch2 parser if live CLI returned empty or unavailable
+                if graph is None or not graph.components:
+                    summary.state_trace.append("Extract(native_eprj3_fallback)")
+                    summary.mode = "native_eprj3"
                     summary.warnings.append(
-                        "嘉立创EDA专业版未运行或 Bridge 未连接，请先打开嘉立创EDA专业版客户端（半离线模式）。"
+                        "实时 EDA 编辑器未返回工程元件（可能未登录或处于离线状态），已自动降级为本地 .eprj3/.esch2 原生解析。"
                     )
-                    self._write_report(ev_dir, summary)
-                    return summary
-                session_id = bridge.open_project(target)
-                summary.state_trace.append("Extract(live_eda)")
-                ext_resp = bridge.invoke_template(session_id, "extract_schematic.js")
-                graph = build_graph_from_raw(ext_resp.value or {}, project_path=str(target))
+                    graph = load_graph_from_eprj3(target)
 
             (ev_dir / "step01_design_graph.json").write_text(
                 graph.model_dump_json(indent=2), encoding="utf-8"
@@ -144,7 +151,7 @@ class CircuitGuardOrchestrator:
             # ---- 4. Plan / Execute / Verify ----
             if auto_fix or not dry_run:
                 summary.state_trace.append("ExecuteFix")
-                if summary.mode == "offline_json":
+                if summary.mode in ("offline_json", "native_eprj3"):
                     fixed_graph, fix_report = apply_patches_offline(graph, all_findings, dry_run=dry_run)
                     (ev_dir / "step03_fixed_graph.json").write_text(
                         fixed_graph.model_dump_json(indent=2), encoding="utf-8"
@@ -222,3 +229,26 @@ class CircuitGuardOrchestrator:
         rp = ev_dir / "report.md"
         rp.write_text("\n".join(lines) + "\n", encoding="utf-8")
         summary.report_path = str(rp)
+
+        # Also export standalone visual HTML report
+        rows_html = ""
+        for f in summary.findings:
+            loc = " / ".join(x for x in (f.location.designator, f.location.pin, f.location.net) if x)
+            ev = f.evidence.calculation or f.evidence.quote
+            fix_txt = f.fix.summary if f.fix else "需人工评估"
+            rows_html += (
+                f"<tr><td>{f.id}</td><td>{f.rule_id}</td><td><span class='b {f.severity.value}'>"
+                f"{f.severity.value}</span></td><td>{loc}</td><td>{f.message}</td>"
+                f"<td>{ev}</td><td>{fix_txt}</td></tr>"
+            )
+        html = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/>
+<title>CircuitGuard Report - {summary.run_id}</title>
+<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px}}
+table{{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}}
+th,td{{border:1px solid #334155;padding:8px;text-align:left}}th{{background:#1e293b;color:#38bdf8}}
+.b{{padding:2px 8px;border-radius:999px;font-weight:600}}.致命{{background:#991b1b}}.错误{{background:#9a3412}}.警告{{background:#854d0e}}.建议{{background:#1e40af}}</style>
+</head><body><h1>CircuitGuard 审查报告 ({summary.run_id})</h1>
+<p><b>工程:</b> {summary.project} | <b>模式:</b> {summary.mode} | <b>模型:</b> {summary.model_used} | <b>状态:</b> {' → '.join(summary.state_trace)}</p>
+<table><tr><th>ID</th><th>规则</th><th>严重度</th><th>位置</th><th>问题描述</th><th>证据</th><th>修复建议</th></tr>
+{rows_html or '<tr><td colspan="7">未发现电气安全或规则违例。</td></tr>'}</table></body></html>"""
+        (ev_dir / "report.html").write_text(html, encoding="utf-8")

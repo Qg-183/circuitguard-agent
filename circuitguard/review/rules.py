@@ -54,6 +54,8 @@ class RuleEngine:
         findings.extend(self.r12_unconnected_power_pins(graph))
         findings.extend(self.r13_charger_prog_resistor(graph))
         findings.extend(self.r14_crystal_load_caps(graph))
+        findings.extend(self.r15_ch340_v3_pin(graph))
+        findings.extend(self.r16_duplicate_designators(graph))
         return findings
 
     # ---- R01: Capacitor Voltage Derating ----
@@ -312,6 +314,9 @@ class RuleEngine:
         i2c_nets: set[str] = set()
         for net_name, net in graph.nets.items():
             u = net_name.upper()
+            # Skip dual-mode I2C/SPI pins explicitly wired as SPI nets
+            if any(k in u for k in ("MOSI", "MISO", "SCK", "SCLK", "SPI")):
+                continue
             if any(k in u for k in ("SDA", "SCL", "I2C_DATA", "I2C_CLK")):
                 i2c_nets.add(net_name)
                 continue
@@ -767,4 +772,70 @@ class RuleEngine:
                             ),
                         )
                     )
+        return out
+
+    # ---- R15: CH340 V3 Pin Connection Check ----
+    def r15_ch340_v3_pin(self, graph: DesignGraph) -> list[Finding]:
+        out: list[Finding] = []
+        for comp in graph.components:
+            if "CH340" not in f"{comp.mpn} {comp.name}".upper():
+                continue
+            vcc_pins = comp.pin_by_name("VCC", "VDD")
+            v3_pins = comp.pin_by_name("V3")
+            if not (vcc_pins and v3_pins):
+                continue
+            vcc_v = graph.net_voltage(vcc_pins[0].net)
+            v3_net = v3_pins[0].net
+            if vcc_v is None:
+                continue
+            if vcc_v >= 4.5:
+                v3_v = graph.net_voltage(v3_net)
+                if v3_v is not None and v3_v >= 4.5:
+                    out.append(
+                        Finding(
+                            id=self._next_id("R15"),
+                            rule_id="R15",
+                            title="CH340 5V 供电时 V3 引脚误接 5V",
+                            severity=Severity.CRITICAL,
+                            location=Location(
+                                designator=comp.designator,
+                                pin="V3",
+                                net=v3_net or "",
+                                schematic_name=comp.schematic_name,
+                                page_name=comp.page_name,
+                                primitive_id=comp.primitive_id,
+                            ),
+                            message=f"{comp.designator} 在 5V 供电下 V3 引脚直连 {v3_net}({v3_v:g}V)，应通过 0.1µF 退耦电容接地，否则会损坏内部 3.3V 稳压器。",
+                            evidence=Evidence(
+                                source="builtin_parts_db",
+                                quote="CH340 Datasheet: 5V 供电时 V3 引脚外接 0.1uF 退耦电容到地；3.3V 供电时 V3 与 VCC 短接。",
+                            ),
+                        )
+                    )
+        return out
+
+    # ---- R16: Duplicate Component Designators ----
+    def r16_duplicate_designators(self, graph: DesignGraph) -> list[Finding]:
+        out: list[Finding] = []
+        seen: dict[str, int] = {}
+        for comp in graph.components:
+            if not comp.designator or comp.designator.endswith("?"):
+                continue
+            seen[comp.designator] = seen.get(comp.designator, 0) + 1
+        for des, cnt in sorted(seen.items()):
+            if cnt > 1:
+                out.append(
+                    Finding(
+                        id=self._next_id("R16"),
+                        rule_id="R16",
+                        title="存在重复器件位号",
+                        severity=Severity.ERROR,
+                        location=Location(designator=des),
+                        message=f"原理图中位号 {des} 重复出现了 {cnt} 次，会导致网表与 BOM 映射冲突。",
+                        evidence=Evidence(
+                            source="deterministic_calc",
+                            calculation=f"count({des}) = {cnt} > 1",
+                        ),
+                    )
+                )
         return out
