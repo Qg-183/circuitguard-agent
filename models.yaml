@@ -1,0 +1,50 @@
+default_model: deepseek-chat
+
+models:
+  deepseek-chat:
+    vendor: DeepSeek
+    protocol: openai
+    model: deepseek-chat
+    base_url: https://api.deepseek.com/v1
+    api_key_env: DEEPSEEK_API_KEY
+    timeout: 60
+
+  qwen-plus:
+    vendor: Alibaba Qwen
+    protocol: openai
+    model: qwen-plus
+    base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    api_key_env: QWEN_API_KEY
+    timeout: 60
+
+  gpt-4o-mini:
+    vendor: OpenAI
+    protocol: openai
+    model: gpt-4o-mini
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    timeout: 60
+
+  gemini-2.5-flash:
+    vendor: Google Gemini
+    protocol: openai
+    model: gemini-2.5-flash
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    timeout: 60
+
+  claude-sonnet:
+    vendor: Anthropic
+    protocol: anthropic
+    model: claude-sonnet-4-20250514
+    base_url: https://api.anthropic.com/v1
+    api_key_env: ANTHROPIC_API_KEY
+    timeout: 60
+
+  ollama-local:
+    vendor: Ollama Local
+    protocol: openai
+    model: qwen2.5:14b
+    base_url: http://127.0.0.1:11434/v1
+    api_key_env: ""
+    timeout: 120

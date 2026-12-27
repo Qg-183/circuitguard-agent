@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets & local config
+.env
+.env.local
+*.key
+*.pem
+
+# Local runs & caches (keep sample evidence explicitly if needed)
+runs/*
+!runs/.gitkeep
+circuitguard/knowledge/cache/*
+!circuitguard/knowledge/cache/.gitkeep
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
