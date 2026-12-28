@@ -15,6 +15,7 @@ from circuitguard.fix.executor import FixReport, apply_patches_live, apply_patch
 from circuitguard.graph.eprj3_parser import load_graph_from_eprj3
 from circuitguard.graph.extractor import build_graph_from_raw, load_graph_from_json_file
 from circuitguard.graph.model import DesignGraph
+from circuitguard.graph.svg_render import render_topology_svg
 from circuitguard.knowledge.datasheet import parse_datasheet_to_spec
 from circuitguard.knowledge.parts_db import PartSpec
 from circuitguard.llm.adapter import ModelAdapter, load_models_config
@@ -238,7 +239,15 @@ class CircuitGuardOrchestrator:
         rp.write_text("\n".join(lines) + "\n", encoding="utf-8")
         summary.report_path = str(rp)
 
-        # Also export standalone visual HTML report
+        # Also export standalone visual HTML report with embedded SVG topology
+        svg_html = ""
+        g_file = ev_dir / "step01_design_graph.json"
+        if g_file.exists():
+            try:
+                g_obj = DesignGraph.model_validate_json(g_file.read_text(encoding="utf-8"))
+                svg_html = f"<h2>电路拓扑与故障定位图</h2>{render_topology_svg(g_obj, summary.findings)}"
+            except Exception:  # noqa: BLE001
+                svg_html = ""
         rows_html = ""
         for f in summary.findings:
             loc = " / ".join(x for x in (f.location.designator, f.location.pin, f.location.net) if x)
@@ -251,12 +260,15 @@ class CircuitGuardOrchestrator:
             )
         html = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/>
 <title>CircuitGuard Report - {summary.run_id}</title>
-<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px}}
-table{{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}}
+<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px;max-width:1180px;margin:0 auto}}
+h2{{color:#38bdf8;font-size:16px;margin-top:20px}}
+table{{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}}
 th,td{{border:1px solid #334155;padding:8px;text-align:left}}th{{background:#1e293b;color:#38bdf8}}
 .b{{padding:2px 8px;border-radius:999px;font-weight:600}}.致命{{background:#991b1b}}.错误{{background:#9a3412}}.警告{{background:#854d0e}}.建议{{background:#1e40af}}</style>
 </head><body><h1>CircuitGuard 审查报告 ({summary.run_id})</h1>
 <p><b>工程:</b> {summary.project} | <b>模式:</b> {summary.mode} | <b>模型:</b> {summary.model_used} | <b>状态:</b> {' → '.join(summary.state_trace)}</p>
+{svg_html}
+<h2>审查问题清单</h2>
 <table><tr><th>ID</th><th>规则</th><th>严重度</th><th>位置</th><th>问题描述</th><th>证据</th><th>修复建议</th></tr>
 {rows_html or '<tr><td colspan="7">未发现电气安全或规则违例。</td></tr>'}</table></body></html>"""
         (ev_dir / "report.html").write_text(html, encoding="utf-8")

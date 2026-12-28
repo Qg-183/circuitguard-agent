@@ -14,6 +14,8 @@ from pydantic import BaseModel
 
 from circuitguard.bench.runner import run_benchmark
 from circuitguard.eda import EdaBridge, EdaBridgeError
+from circuitguard.graph.model import DesignGraph
+from circuitguard.graph.svg_render import render_topology_svg
 from circuitguard.orchestrator import CircuitGuardOrchestrator
 
 app = FastAPI(title="CircuitGuard Agent Web Dashboard")
@@ -135,7 +137,8 @@ def api_run(req: RunRequest) -> dict[str, Any]:
     # Attach compact graph stats + power rails for dashboard KPI cards
     graph_file = Path(summary.evidence_dir) / "step01_design_graph.json"
     if graph_file.exists():
-        gdata = json.loads(graph_file.read_text(encoding="utf-8"))
+        g_raw = graph_file.read_text(encoding="utf-8")
+        gdata = json.loads(g_raw)
         nets = gdata.get("nets") or {}
         payload["stats"] = {
             "components": len(gdata.get("components") or []),
@@ -146,6 +149,11 @@ def api_run(req: RunRequest) -> dict[str, Any]:
                 if v.get("is_power")
             ],
         }
+        try:
+            g_obj = DesignGraph.model_validate(gdata)
+            payload["topology_svg"] = render_topology_svg(g_obj, summary.findings)
+        except Exception:  # noqa: BLE001
+            payload["topology_svg"] = ""
     run_folder = Path(summary.evidence_dir).name
     payload["html_report_url"] = f"/api/runs/{run_folder}/report.html"
     payload["csv_report_url"] = f"/api/runs/{run_folder}/findings.csv"
@@ -270,6 +278,9 @@ async function runAgent(autoFix) {
   if (data.fix_report) {
     const fr = data.fix_report;
     html += `<div style="margin-top:8px;color:#4ade80"><b>修复复验：</b>问题数 ${fr.before_findings} → ${fr.after_findings} | 回滚: ${fr.rolled_back} ${fr.rollback_reason || ''}</div>`;
+  }
+  if (data.topology_svg) {
+    html += `<div style="margin-top:12px"><b>电路拓扑与故障定位图：</b><div style="margin-top:6px">${data.topology_svg}</div></div>`;
   }
   if (data.findings.length) {
     html += '<table><tr><th>ID</th><th>规则</th><th>严重度</th><th>位置</th><th>问题描述</th><th>证据 / 计算依据</th><th>自动修复</th></tr>';

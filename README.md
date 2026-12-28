@@ -25,7 +25,7 @@
   - 实时通道复用已登录的嘉立创 EDA 桌面会话，调用 `SCH_Source*` 接口原地写回并严格执行 `waitForPersistReady` + `waitForAllDocsConsistent` 双屏障；
   - 离线通道支持原生 `.eprj3`/`.esch2` 解析（实测官方 294 器件四层板仅需 0.3s）与 `lceda-pro format validate` 门禁写回；
   - 所有修改前自动创建同盘快照，复验 DRC/规则若引入新违例自动回滚。
-- **独立运行 + 可视化工作台**：自带 Typer+Rich CLI 与 FastAPI 本地 Web 面板（KPI 卡片、电源树电压域、一键修复、独立 HTML 报告、一键导出 CSV 审查清单、多模型 Benchmark），并支持通过 [custom_rules.yaml](./custom_rules.yaml) 按消费/工业/车规等级自定义降额阈值与规则开关。
+- **独立运行 + 可视化工作台**：自带 Typer+Rich CLI、Windows 双击即用 [start_web.bat](./start_web.bat) 与 FastAPI 本地 Web 面板（KPI 卡片、电源树电压域、**纯本地 SVG 电路拓扑与故障标红图**、一键修复、独立 HTML 报告、一键导出 CSV 审查清单、多模型 Benchmark），并支持通过 [custom_rules.yaml](./custom_rules.yaml) 按消费/工业/车规等级自定义降额阈值与规则开关。
 
 ## 环境要求
 
