@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
@@ -73,6 +73,26 @@ class WhatIfRequest(BaseModel):
     overrides: dict[str, float]
 
 
+class OpenEdaRequest(BaseModel):
+    target: str
+
+
+def _compute_health_score(findings: list[dict[str, Any]]) -> dict[str, Any]:
+    crit = sum(1 for f in findings if f.get("severity") == "致命")
+    err = sum(1 for f in findings if f.get("severity") == "错误")
+    warn = sum(1 for f in findings if f.get("severity") == "警告")
+    score = max(0, 100 - crit * 30 - err * 15 - warn * 5)
+    if crit > 0:
+        verdict, level = f"高危 · 暂勿打板（存在 {crit} 项致命风险）", "danger"
+    elif err > 0:
+        verdict, level = f"存在 {err} 项电气错误 · 建议一键修复后打板", "warn"
+    elif warn > 0:
+        verdict, level = f"基本健康 · 有 {warn} 项优化建议", "ok"
+    else:
+        verdict, level = "体检满分 · 可以放心打板！", "perfect"
+    return {"score": score, "verdict": verdict, "level": level, "critical": crit, "error": err, "warning": warn}
+
+
 @app.get("/favicon.ico")
 def favicon() -> Response:
     return Response(content=FAVICON_SVG, media_type="image/svg+xml")
@@ -113,6 +133,87 @@ def api_models() -> dict[str, Any]:
         for k, cfg in models.items()
     ]
     return {"default": default_key, "models": items}
+
+
+@app.get("/api/discover-local")
+def api_discover_local() -> list[dict[str, str]]:
+    """Auto-discover the user's real JLCEDA Pro .eprj3 projects on disk."""
+    roots = [
+        Path("E:/比赛/嘉立创/eda-projects"),
+        Path("E:/比赛/嘉立创/competition-resources/using-easyeda-cli-to-design-pcb-with-ai/board"),
+        Path.home() / "Documents" / "LCEDA-Pro" / "projects",
+    ]
+    found: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for root in roots:
+        if not root.exists():
+            continue
+        for ep in root.rglob("*.eprj3"):
+            norm = str(ep.resolve())
+            if norm in seen:
+                continue
+            seen.add(norm)
+            found.append({"name": f"[本机工程] {ep.parent.name}/{ep.name}", "path": norm})
+    return found[:30]
+
+
+@app.post("/api/pick-file")
+def api_pick_file() -> dict[str, Any]:
+    """Open native OS file dialog so non-technical hardware engineers can pick a local .eprj3/.esch2/.json."""
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        chosen = filedialog.askopenfilename(
+            title="选择嘉立创EDA工程 (.eprj3 / .esch2) 或测试文件 (.json)",
+            filetypes=[
+                ("嘉立创EDA工程", "*.eprj3 *.esch2"),
+                ("测试原理图 JSON", "*.json"),
+                ("所有文件", "*.*"),
+            ],
+        )
+        root.destroy()
+        return {"ok": bool(chosen), "path": chosen or ""}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "path": "", "error": str(exc)}
+
+
+@app.post("/api/upload")
+async def api_upload(file: UploadFile = File(...)) -> dict[str, Any]:
+    """Accept drag-and-drop .esch2 or .json schematic file and stage it inside E: runs/.uploads/."""
+    fname = Path(file.filename or "uploaded.json").name
+    ext = Path(fname).suffix.lower()
+    if ext not in {".esch2", ".json"}:
+        raise HTTPException(status_code=400, detail="支持拖拽上传 .esch2 原理图文件或 .json 测试文件")
+    up_dir = Path("runs") / ".uploads" / Path(fname).stem
+    up_dir.mkdir(parents=True, exist_ok=True)
+    if ext == ".esch2":
+        sch_dir = up_dir / "sch" / "Schematic1"
+        sch_dir.mkdir(parents=True, exist_ok=True)
+        dest = sch_dir / fname
+        dest.write_bytes(await file.read())
+        manifest = up_dir / f"{Path(fname).stem}.eprj3"
+        manifest.write_text(json.dumps({"name": Path(fname).stem}, ensure_ascii=False), encoding="utf-8")
+        return {"ok": True, "path": str(manifest.resolve()), "name": fname}
+    dest = up_dir / fname
+    dest.write_bytes(await file.read())
+    return {"ok": True, "path": str(dest.resolve()), "name": fname}
+
+
+@app.post("/api/open-in-eda")
+def api_open_in_eda(req: OpenEdaRequest) -> dict[str, Any]:
+    p = Path(req.target)
+    if not p.exists() or p.suffix.lower() != ".eprj3":
+        raise HTTPException(status_code=400, detail="仅支持在嘉立创EDA中打开真实 .eprj3 工程")
+    try:
+        bridge = EdaBridge()
+        sid = bridge.open_project(p, headless=False)
+        return {"ok": True, "sessionId": sid}
+    except EdaBridgeError as exc:
+        return {"ok": False, "error": str(exc)}
 
 
 @app.get("/api/cases")
@@ -241,6 +342,7 @@ def api_run(req: RunRequest) -> dict[str, Any]:
         except Exception:  # noqa: BLE001
             payload["after_topology_svg"] = ""
     run_folder = Path(summary.evidence_dir).name
+    payload["health"] = _compute_health_score(payload.get("findings") or [])
     payload["html_report_url"] = f"/api/runs/{run_folder}/report.html"
     payload["csv_report_url"] = f"/api/runs/{run_folder}/findings.csv"
     return payload

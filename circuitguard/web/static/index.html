@@ -158,6 +158,21 @@
     background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.35); color: #86efac;
   }
   .fix-banner.rollback { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .health-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    padding: 14px 18px; border-radius: 12px; margin-bottom: 14px; border: 1px solid var(--border);
+  }
+  .health-bar.perfect { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.45); }
+  .health-bar.ok { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.4); }
+  .health-bar.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.45); }
+  .health-bar.danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.45); }
+  .score-num { font-size: 32px; font-weight: 900; letter-spacing: -0.5px; }
+  .dropzone {
+    border: 1.5px dashed rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 11px 14px;
+    text-align: center; font-size: 12px; color: var(--muted); margin-bottom: 12px;
+    background: rgba(2, 6, 23, 0.4); transition: all 0.16s;
+  }
+  .dropzone.dragover { border-color: var(--cyan); background: rgba(56, 189, 248, 0.12); color: #fff; }
   .spinner {
     width: 16px; height: 16px; border: 2px solid rgba(56, 189, 248, 0.25);
     border-top-color: var(--cyan); border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block;
@@ -198,10 +213,19 @@
   <!-- TAB 1: WORKBENCH -->
   <section id="tab-workbench" class="panel active">
     <div class="card">
-      <div class="card-title"><span>选择工程与审查配置</span><span style="font-size:12px;color:var(--muted)">支持真实 .eprj3 工程与离线 JSON 用例</span></div>
+      <div class="card-title">
+        <span>选择工程与审查配置</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn-ghost btn-sm" onclick="pickLocalFile()">浏览本机 .eprj3 文件</button>
+          <button class="btn-ghost btn-sm" onclick="openInEda()">在嘉立创EDA中打开</button>
+        </div>
+      </div>
+      <div class="dropzone" id="dropzone">
+        将你的嘉立创原理图文件（<code>.esch2</code>）或 <code>.json</code> 直接拖拽到此处即可一键体检，或在下方选择本机工程
+      </div>
       <div class="controls">
         <select id="caseSelect" onchange="document.getElementById('targetInput').value=this.value">
-          <option value="">选择内置测试工程...</option>
+          <option value="">选择内置测试工程或本机工程...</option>
         </select>
         <input id="targetInput" type="text" placeholder="输入本地 .eprj3 工程路径或 schematic.json 路径"/>
         <select id="modelSelect" title="选择大模型厂商"><option value="">默认大模型配置</option></select>
@@ -307,12 +331,18 @@ async function init() {
   } catch (e) {}
 
   const cases = await (await fetch('/api/cases')).json();
+  const locals = await (await fetch('/api/discover-local')).json();
   const sel = document.getElementById('caseSelect');
   cases.forEach(c => {
     const opt = document.createElement('option');
     opt.value = c.path; opt.textContent = c.name; sel.appendChild(opt);
   });
+  locals.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.path; opt.textContent = c.name; sel.appendChild(opt);
+  });
   if (cases.length) { sel.value = cases[0].path; document.getElementById('targetInput').value = cases[0].path; }
+  setupDropzone();
 
   const mdata = await (await fetch('/api/models')).json();
   const msel = document.getElementById('modelSelect');
@@ -325,6 +355,42 @@ async function init() {
 
   loadRules();
   refreshHistory();
+}
+
+function setupDropzone() {
+  const dz = document.getElementById('dropzone');
+  ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+  dz.addEventListener('drop', async e => {
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    dz.textContent = '正在上传并准备体检: ' + f.name + ' ...';
+    const fd = new FormData();
+    fd.append('file', f);
+    const r = await fetch('/api/upload', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) { dz.textContent = '上传失败: ' + (d.detail || JSON.stringify(d)); return; }
+    document.getElementById('targetInput').value = d.path;
+    dz.textContent = '已载入上传文件: ' + d.name + '（已自动开始审查）';
+    runAgent(false);
+  });
+}
+
+async function pickLocalFile() {
+  const r = await (await fetch('/api/pick-file', { method: 'POST' })).json();
+  if (r.ok && r.path) {
+    document.getElementById('targetInput').value = r.path;
+  }
+}
+
+async function openInEda() {
+  const target = document.getElementById('targetInput').value.trim();
+  const r = await fetch('/api/open-in-eda', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ target })
+  });
+  const d = await r.json();
+  alert(r.ok && d.ok ? '已在嘉立创 EDA 中打开该工程！' : ('无法打开：' + (d.detail || d.error || '请确认路径为真实 .eprj3 文件')));
 }
 
 async function runWhatIf() {
@@ -381,8 +447,18 @@ async function runAgent(autoFix) {
   if (!res.ok) { rbox.innerHTML = `<div class="fix-banner rollback">运行失败: ${JSON.stringify(data)}</div>`; return; }
 
   const st = data.stats || {};
+  const hl = data.health || { score: 100, verdict: '体检完成', level: 'ok' };
   const afterCnt = data.fix_report ? data.fix_report.after_findings : null;
-  let html = `<div class="kpis">
+  let html = `<div class="health-bar ${hl.level}">
+    <div>
+      <div style="font-size:12px;color:var(--muted)">打板前健康体检结论</div>
+      <div style="font-size:16px;font-weight:700;margin-top:2px">${hl.verdict}</div>
+    </div>
+    <div style="text-align:right">
+      <span class="score-num">${hl.score}</span><span style="font-size:13px;color:var(--muted)"> / 100 分</span>
+    </div>
+  </div>`;
+  html += `<div class="kpis">
     <div class="kpi"><div class="lbl">提取器件数</div><div class="num">${st.components ?? '-'}</div></div>
     <div class="kpi"><div class="lbl">重建网络数</div><div class="num">${st.nets ?? '-'}</div></div>
     <div class="kpi ${data.findings.length ? 'bad' : 'good'}"><div class="lbl">检出问题数</div><div class="num">${data.findings.length}</div></div>
