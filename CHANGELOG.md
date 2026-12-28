@@ -41,3 +41,8 @@
   - 修复 Windows `cmd.exe` 执行 LF+UTF-8 批处理导致的乱码报错（重写为严格 ASCII + CRLF 的 `start_web.bat`）；
   - 新增 SVG 盾牌图标 `/favicon.ico`（消除 404）与 `/api/rules` 接口；
   - 将前端拆分为独立 `circuitguard/web/static/index.html`，全面升级为**深色毛玻璃 + PCB 网格背景 + 顶部吸顶状态栏 + 4 标签页（原理图审查修复 / 20 条安全规则 / 多模型 Benchmark / 历史运行证据）+ 修复前后左右并排 SVG 拓扑对比**。
+- **核心算法壁垒升级（电源树图传播 + R21 热耗散 + What-If 升压冲击推演）**：
+  - `power_tree.py` 升级为有向图不动点电压传播引擎：即使网络名不含电压数字（如 `V_BUCK_OUT`、`V_CORE`），也能沿 LDO 输出与 Buck `FB` 分压公式自动向下游传播真实电压；
+  - 新增 `R21`（LDO 热耗散 $P_{\text{loss}}=(V_{\text{in}}-V_{\text{out}})I$ 与结温 $T_j$ 过热预警）；
+  - 新增 `What-If` 电源冲击推演引擎（CLI `circuitguard whatif`、Web 面板独立标签页 `/api/whatif`、MCP `whatif_analysis` 工具），秒级输出升压冲击新增击穿/过热器件清单；
+  - 单元测试扩展至 **33 项全绿**（+ 1 项真机闭环集成测试 = **34 项**）。

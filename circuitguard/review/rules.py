@@ -93,6 +93,7 @@ class RuleEngine:
         findings.extend(self.r18_regulator_output_bulk_cap(graph))
         findings.extend(self.r19_single_pin_named_signal_net(graph))
         findings.extend(self.r20_power_rail_short_zero_ohm(graph))
+        findings.extend(self.r21_ldo_thermal_dissipation(graph))
         if self.disabled_rules:
             findings = [f for f in findings if f.rule_id.upper() not in self.disabled_rules]
         return findings
@@ -1038,6 +1039,69 @@ class RuleEngine:
                         evidence=Evidence(
                             source="deterministic_calc",
                             calculation=f"R={ohms:g}Ω <= 1Ω across |{v1:g}V - {v2:g}V| = {abs(v1-v2):g}V",
+                        ),
+                    )
+                )
+        return out
+
+    # ---- R21: LDO Thermal Dissipation & Junction Temperature (Tj) ----
+    def r21_ldo_thermal_dissipation(self, graph: DesignGraph) -> list[Finding]:
+        out: list[Finding] = []
+        t_ambient = 25.0
+        for comp in graph.components:
+            spec = self._spec(comp)
+            if not spec or spec.category != "ldo" or not spec.r_theta_ja:
+                continue
+            vin_pins = comp.pin_by_name("VIN", "IN", "VCC")
+            vout_pins = comp.pin_by_name("VOUT", "OUT")
+            if not vin_pins or not vin_pins[0].net:
+                continue
+            vin = graph.net_voltage(vin_pins[0].net)
+            vout = (
+                graph.net_voltage(vout_pins[0].net)
+                if (vout_pins and vout_pins[0].net)
+                else spec.v_out_fixed
+            )
+            if vin is None or vout is None or vin <= vout:
+                continue
+            # Allow user override via component property I_LOAD (e.g. "0.5A" or "500mA")
+            i_load = spec.i_load_typ_a or 0.3
+            raw_iload = str(comp.properties.get("I_LOAD") or comp.properties.get("Load Current") or "").strip()
+            if raw_iload:
+                import re
+                m = re.search(r"(\d+(?:\.\d+)?)\s*(m?)A", raw_iload, re.IGNORECASE)
+                if m:
+                    i_load = float(m.group(1)) / (1000.0 if m.group(2).lower() == "m" else 1.0)
+
+            p_loss = (vin - vout) * i_load
+            tj = t_ambient + p_loss * spec.r_theta_ja
+            if tj >= 100.0:
+                sev = Severity.CRITICAL if tj >= 125.0 else Severity.WARNING
+                out.append(
+                    Finding(
+                        id=self._next_id("R21"),
+                        rule_id="R21",
+                        title="LDO 热耗散过大（存在过热烫手/热关断风险）",
+                        severity=sev,
+                        location=Location(
+                            designator=comp.designator,
+                            pin=vin_pins[0].name,
+                            net=vin_pins[0].net,
+                            schematic_name=comp.schematic_name,
+                            page_name=comp.page_name,
+                            primitive_id=comp.primitive_id,
+                        ),
+                        message=(
+                            f"LDO {comp.designator} ({comp.mpn}) 压差 {vin-vout:.2f}V @ {i_load:g}A，"
+                            f"热耗散 {p_loss:.2f}W，估算结温 Tj ≈ {tj:.1f}°C（RθJA={spec.r_theta_ja:g}°C/W），"
+                            f"建议改用同步降压 Buck 或降低输入电压。"
+                        ),
+                        evidence=Evidence(
+                            source="deterministic_calc",
+                            calculation=(
+                                f"Ploss = ({vin:g}V - {vout:g}V) × {i_load:g}A = {p_loss:.2f}W; "
+                                f"Tj = 25°C + {p_loss:.2f}W × {spec.r_theta_ja:g}°C/W = {tj:.1f}°C"
+                            ),
                         ),
                     )
                 )

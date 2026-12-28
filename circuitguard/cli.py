@@ -90,6 +90,39 @@ def bench(
 
 
 @app.command()
+def whatif(
+    target: Path = typer.Argument(..., help="本地 .eprj3 工程或 schematic.json"),
+    override: list[str] = typer.Option(..., "--override", "-o", help="电压覆盖，如 -o 12V=24 -o 5V=12"),
+) -> None:
+    """执行 What-If 升压/电源冲击推演，对比基线与冲击后新增的过压/过热风险。"""
+    from circuitguard.review.whatif import run_whatif_analysis
+
+    ov_map: dict[str, float] = {}
+    for item in override:
+        if "=" not in item:
+            console.print(f"[red]格式错误:[/red] {item}（应为 NET=VOLTS，例如 12V=24）")
+            raise typer.Exit(code=1)
+        k, v = item.split("=", 1)
+        ov_map[k.strip()] = float(v.strip().rstrip("Vv"))
+
+    rep = run_whatif_analysis(target, ov_map)
+    console.print(
+        f"[bold]What-If 冲击推演:[/bold] 覆盖={ov_map} | 基线问题={rep.baseline_count} -> "
+        f"冲击后={rep.stress_count} | [red]新增风险={len(rep.new_findings)}[/red]"
+    )
+    table = Table(title=f"新增击穿/过热风险 ({len(rep.new_findings)} 项)")
+    table.add_column("规则")
+    table.add_column("严重度")
+    table.add_column("位置")
+    table.add_column("说明")
+    table.add_column("升级建议")
+    for f in rep.new_findings:
+        loc = "/".join(x for x in (f.location.designator, f.location.pin, f.location.net) if x)
+        table.add_row(f.rule_id, f.severity.value, loc, f.message, f.fix.summary if f.fix else "需改型/降压")
+    console.print(table)
+
+
+@app.command()
 def mcp() -> None:
     """启动 stdio MCP Server，供其他 AI Agent 宿主直接调用 CircuitGuard 审查与修复工具。"""
     from circuitguard.mcp_server import run_stdio_server
@@ -121,8 +154,9 @@ def rules() -> None:
         ("R18", "警告", "稳压器输出缺少储能电容", "核查 LDO/Buck 输出轨 ≥1µF 对地滤波电容"),
         ("R19", "警告", "单引脚命名信号网络", "捕获网络标签拼写错误导致的悬空孤立网络"),
         ("R20", "致命", "0Ω 电阻短接不同电源轨", "防止不同电压电源轨直接短路烧毁"),
+        ("R21", "致命/警告", "LDO 热耗散与结温超标", "计算 Ploss=(Vin-Vout)*I 与 Tj=25+Ploss*RθJA"),
     ]
-    table = Table(title="CircuitGuard 确定性规则目录（R01–R20）")
+    table = Table(title="CircuitGuard 确定性规则目录（R01–R21）")
     table.add_column("ID", style="cyan")
     table.add_column("严重度")
     table.add_column("规则名称")

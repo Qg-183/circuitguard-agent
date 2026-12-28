@@ -37,8 +37,20 @@ TOOLS_SPEC = [
     },
     {
         "name": "list_rules",
-        "description": "List all 20 built-in deterministic electrical safety rules (R01-R20).",
+        "description": "List all 21 built-in deterministic electrical safety rules (R01-R21).",
         "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "whatif_analysis",
+        "description": "Run What-If voltage stress propagation (e.g. changing 5V to 24V) and return newly triggered failures.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": {"type": "string"},
+                "overrides": {"type": "object", "description": "Map of net name to voltage, e.g. {'5V': 24}"},
+            },
+            "required": ["target", "overrides"],
+        },
     },
 ]
 
@@ -67,8 +79,13 @@ def handle_mcp_request(req: dict[str, Any]) -> dict[str, Any]:
         args = params.get("arguments") or {}
         try:
             if name == "list_rules":
-                content = [f"R{i:02d}" for i in range(1, 21)]
-                return _ok(req_id, {"rules": content, "count": 20})
+                content = [f"R{i:02d}" for i in range(1, 22)]
+                return _ok(req_id, {"rules": content, "count": 21})
+            if name == "whatif_analysis":
+                from circuitguard.review.whatif import run_whatif_analysis
+
+                rep = run_whatif_analysis(args["target"], args.get("overrides") or {})
+                return _ok(req_id, rep.model_dump())
             if name == "review_schematic":
                 orch = CircuitGuardOrchestrator(model_key=args.get("model"))
                 s = orch.run(args["target"], auto_fix=False, dry_run=True, enable_llm=bool(args.get("enable_llm", False)))

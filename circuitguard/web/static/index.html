@@ -189,7 +189,8 @@
 <main class="wrap">
   <nav class="tabs">
     <button class="tab active" onclick="switchTab('workbench', this)">原理图审查与修复</button>
-    <button class="tab" onclick="switchTab('rules', this)">20 条安全规则 (R01–R20)</button>
+    <button class="tab" onclick="switchTab('whatif', this)">What-If 升压冲击推演</button>
+    <button class="tab" onclick="switchTab('rules', this)">21 条安全规则 (R01–R21)</button>
     <button class="tab" onclick="switchTab('bench', this)">多模型横向评测</button>
     <button class="tab" onclick="switchTab('history', this)">历史运行与证据</button>
   </nav>
@@ -220,6 +221,19 @@
       <div style="text-align:center;padding:32px 12px;color:var(--muted)">
         请选择上方内置工程（包含 <b>3 套真实嘉立创 .eprj3 工程</b> + 4 套电路样例），点击 <b>「仅审查」</b> 或 <b>「一键修复并复验」</b> 开始体验。
       </div>
+    </div>
+  </section>
+
+  <!-- TAB 1B: WHAT-IF -->
+  <section id="tab-whatif" class="panel">
+    <div class="card">
+      <div class="card-title"><span>What-If 电源冲击与热耗散推演（拓扑图电压传播 + R01–R21）</span><span style="font-size:12px;color:var(--muted)">假设升压或换电源，秒级预测全板击穿/过热器件</span></div>
+      <div class="controls">
+        <input id="wiNet" type="text" value="5V" placeholder="目标电源网络名，如 5V 或 12V"/>
+        <input id="wiVolt" type="text" value="24" placeholder="冲击目标电压 (V)，如 24"/>
+        <button class="btn-primary" onclick="runWhatIf()">开始 What-If 冲击推演</button>
+      </div>
+      <div id="whatifBox" style="color:var(--muted);font-size:13px;margin-top:10px">将基于当前选中的工程，把指定电源网络电压覆盖为目标值，并沿 LDO / Buck 电源树拓扑向下游传播重新核算。</div>
     </div>
   </section>
 
@@ -311,6 +325,38 @@ async function init() {
 
   loadRules();
   refreshHistory();
+}
+
+async function runWhatIf() {
+  const target = document.getElementById('targetInput').value.trim();
+  const net = document.getElementById('wiNet').value.trim();
+  const volt = parseFloat(document.getElementById('wiVolt').value.trim());
+  const wbox = document.getElementById('whatifBox');
+  if (!target || !net || isNaN(volt)) { wbox.innerHTML = '请填写有效的工程路径、网络名和目标电压。'; return; }
+  wbox.innerHTML = '<span class="spinner"></span> 正在执行拓扑电压传播与 21 条规则冲击推演...';
+  const res = await fetch('/api/whatif', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ target, overrides: { [net]: volt } })
+  });
+  const d = await res.json();
+  if (!res.ok) { wbox.innerHTML = '推演失败: ' + JSON.stringify(d); return; }
+  let h = `<div class="kpis">
+    <div class="kpi"><div class="lbl">冲击前基线问题</div><div class="num">${d.baseline_count}</div></div>
+    <div class="kpi bad"><div class="lbl">冲击后总问题</div><div class="num">${d.stress_count}</div></div>
+    <div class="kpi ${d.new_findings.length ? 'bad' : 'good'}"><div class="lbl">新增击穿/过热风险</div><div class="num">+${d.new_findings.length}</div></div>
+    <div class="kpi"><div class="lbl">传播电压轨数</div><div class="num">${d.propagated_rails.length}</div></div>
+  </div>`;
+  if (d.new_findings.length) {
+    h += '<table><tr><th>规则</th><th>严重度</th><th>定位</th><th>新增故障说明</th><th>升级/修复建议</th></tr>';
+    for (const f of d.new_findings) {
+      const loc = [f.location.designator, f.location.pin, f.location.net].filter(Boolean).join(' / ');
+      h += `<tr><td><b>${f.rule_id}</b></td><td><span class="badge ${f.severity}">${f.severity}</span></td><td><code>${loc}</code></td><td>${f.message}</td><td style="color:#86efac">${f.fix ? f.fix.summary : '建议升级耐压/改用 Buck'}</td></tr>`;
+    }
+    h += '</table>';
+  } else {
+    h += '<div class="fix-banner">在此冲击条件下未产生新增击穿或过热风险！</div>';
+  }
+  wbox.innerHTML = h;
 }
 
 async function runBench() {

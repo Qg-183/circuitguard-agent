@@ -15,6 +15,8 @@ class PartSpec(BaseModel):
     v_out_fixed: Optional[float] = None
     v_fb: Optional[float] = None  # feedback reference voltage for adjustable regulators
     v_dropout: Optional[float] = None
+    r_theta_ja: Optional[float] = None  # Junction-to-ambient thermal resistance (°C/W)
+    i_load_typ_a: Optional[float] = None  # Typical load current for thermal estimation (A)
     v_io_max: Optional[float] = None
     five_v_tolerant: bool = False
     i_prog_formula_k: Optional[float] = None  # e.g. TP4056: I_bat(A) = 1200 / R_prog(ohm)
@@ -58,6 +60,8 @@ BUILTIN_PARTS: list[PartSpec] = [
         v_in_max=15.0,
         v_out_fixed=3.3,
         v_dropout=1.1,
+        r_theta_ja=70.0,
+        i_load_typ_a=0.5,
         vdd_pins=["VIN", "IN"],
         gnd_pins=["GND", "ADJ"],
         notes="AMS1117-3.3 LDO: Vdropout~1.1V (Vin >= 4.4V), Vin_max=15V.",
@@ -69,6 +73,8 @@ BUILTIN_PARTS: list[PartSpec] = [
         v_in_max=6.0,
         v_out_fixed=3.3,
         v_dropout=0.12,
+        r_theta_ja=200.0,
+        i_load_typ_a=0.25,
         required_pull_pins=["CE", "EN"],
         vdd_pins=["VIN"],
         gnd_pins=["VSS", "GND"],

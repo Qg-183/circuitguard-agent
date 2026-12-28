@@ -19,6 +19,7 @@ from circuitguard.graph.svg_render import render_topology_svg
 from circuitguard.llm.adapter import load_models_config
 from circuitguard.orchestrator import CircuitGuardOrchestrator
 from circuitguard.review.rules import RuleEngine
+from circuitguard.review.whatif import run_whatif_analysis
 
 app = FastAPI(title="CircuitGuard Agent Web Dashboard")
 
@@ -56,6 +57,7 @@ RULE_CATALOG = [
     {"id": "R18", "severity": "警告", "name": "稳压器输出缺少储能电容", "desc": "核查 LDO/Buck 输出轨 ≥1µF 对地滤波电容并可自动补齐"},
     {"id": "R19", "severity": "警告", "name": "单引脚命名信号网络", "desc": "捕获网络标签拼写错误导致的孤立单引脚网络"},
     {"id": "R20", "severity": "致命", "name": "0Ω 电阻短接不同电源轨", "desc": "防止不同电压电源轨被 0Ω 电阻直接短路烧毁"},
+    {"id": "R21", "severity": "致命/警告", "name": "LDO 热耗散与结温超标", "desc": "计算 Ploss=(Vin-Vout)*I 与 Tj=25°C+Ploss*RθJA，提前预警热关断"},
 ]
 
 
@@ -64,6 +66,11 @@ class RunRequest(BaseModel):
     auto_fix: bool = False
     enable_llm: bool = False
     model: Optional[str] = None
+
+
+class WhatIfRequest(BaseModel):
+    target: str
+    overrides: dict[str, float]
 
 
 @app.get("/favicon.ico")
@@ -176,6 +183,15 @@ def api_run_csv(run_name: str):
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{run_name}_findings.csv"'},
     )
+
+
+@app.post("/api/whatif")
+def api_whatif(req: WhatIfRequest) -> dict[str, Any]:
+    target = Path(req.target)
+    if not target.exists():
+        raise HTTPException(status_code=404, detail=f"路径不存在: {req.target}")
+    rep = run_whatif_analysis(target, req.overrides)
+    return rep.model_dump()
 
 
 @app.post("/api/bench")

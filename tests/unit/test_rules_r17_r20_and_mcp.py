@@ -85,13 +85,13 @@ def test_mcp_server_initialize_list_and_call():
 
     listed = handle_mcp_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     names = {t["name"] for t in listed["result"]["tools"]}
-    assert {"review_schematic", "fix_schematic", "list_rules"} == names
+    assert {"review_schematic", "fix_schematic", "list_rules", "whatif_analysis"} == names
 
     rules_res = handle_mcp_request(
         {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "list_rules", "arguments": {}}}
     )
     rules_payload = json.loads(rules_res["result"]["content"][0]["text"])
-    assert rules_payload["count"] == 20
+    assert rules_payload["count"] == 21
 
     rev_res = handle_mcp_request(
         {
