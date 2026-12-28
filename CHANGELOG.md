@@ -32,3 +32,8 @@
   - 新增 Windows 零门槛双击启动脚本 `start_web.bat` 与 GitHub 社区“翻车原理图”投稿模板（`.github/ISSUE_TEMPLATE/submit_schematic.md`）；
   - 新增真实多引脚芯片 `.eprj3` 构建脚本 `scripts/build_real_ic_eprj3_case.py`（打开并登录嘉立创 EDA 后一键生成 TP4056 + Type-C 16P 工程）；
   - 补齐多模型适配器重试/温度自适应与 SVG 渲染单测，单元测试达 **27 项全绿**，整体代码覆盖率提升至 **82%**。
+- **性能、体验、功能与技术深度全面跃升**：
+  - **性能**：`eprj3_parser.py` T 型节点检测升级为二分查找空间索引 $O(S \log P)$；`bench/runner.py` 支持 `ThreadPoolExecutor` 多模型并发评测（`--workers 3`，提速 3×）；
+  - **技术**：规则引擎扩充至 **20 条（新增 R17 UART 交叉检测、R18 稳压器输出储能电容、R19 单引脚命名信号网、R20 0Ω 电源轨短路）**；新增轻量级 stdio MCP Server（`circuitguard mcp`），可被任意外部 AI Agent 作为标准工具调用；
+  - **体验**：Web 工作台新增多模型下拉切换（`/api/models` 实时标出已配置厂商）、严重度一键筛选按钮及**修复前 vs 修复后双 SVG 拓扑对比图**；
+  - 单元测试扩展至 **31 项全绿**（+ 1 项真机闭环集成测试 = **32 项**），核心模块覆盖率 82%–97%。

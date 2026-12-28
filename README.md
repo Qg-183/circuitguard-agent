@@ -19,13 +19,13 @@
 ## 核心亮点
 
 - **双核审查引擎（杜绝大模型算错与幻觉）**：
-  - 内置 **16 条确定性电气安全规则（R01–R16）**，所有耐压、功耗、分压（自动反算 E96 标准阻值）、充电电流、晶振等效电容均由 Python 精确计算；
+  - 内置 **20 条确定性电气安全规则（R01–R20）**，覆盖耐压降额、功耗、分压反算（E96）、I2C 上拉、跨电压域冲突、Type-C CC、CH340 V3、UART TX/RX 交叉、稳压器储能电容、单引脚命名网络拼写检查、0Ω 电源轨短路等；
   - LLM 专注跨器件语义逻辑与手册审查，**强制附带证据引用并自动去重**，无证据项自动降级。
 - **双通道实质接入 + 事务级安全修复**：
   - 实时通道复用已登录的嘉立创 EDA 桌面会话，调用 `SCH_Source*` 接口原地写回并严格执行 `waitForPersistReady` + `waitForAllDocsConsistent` 双屏障；
   - 离线通道支持原生 `.eprj3`/`.esch2` 解析（实测官方 294 器件四层板仅需 0.3s）与 `lceda-pro format validate` 门禁写回；
   - 所有修改前自动创建同盘快照，复验 DRC/规则若引入新违例自动回滚。
-- **独立运行 + 可视化工作台**：自带 Typer+Rich CLI、Windows 双击即用 [start_web.bat](./start_web.bat) 与 FastAPI 本地 Web 面板（KPI 卡片、电源树电压域、**纯本地 SVG 电路拓扑与故障标红图**、一键修复、独立 HTML 报告、一键导出 CSV 审查清单、多模型 Benchmark），并支持通过 [custom_rules.yaml](./custom_rules.yaml) 按消费/工业/车规等级自定义降额阈值与规则开关。
+- **独立运行 + MCP 生态复用 + 可视化工作台**：自带 Typer+Rich CLI、**`circuitguard mcp` stdio MCP Server**（供其他 AI Agent 直接调用）、Windows 双击即用 [start_web.bat](./start_web.bat) 与 FastAPI 本地 Web 面板（KPI 卡片、多模型切换下拉框、严重度筛选、电源树电压域、**修复前 vs 修复后纯本地 SVG 拓扑对比图**、一键导出 CSV/HTML、并发多模型 Benchmark），并支持通过 [custom_rules.yaml](./custom_rules.yaml) 自定义降额阈值与规则开关。
 
 ## 环境要求
 

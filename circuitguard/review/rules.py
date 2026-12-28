@@ -89,6 +89,10 @@ class RuleEngine:
         findings.extend(self.r14_crystal_load_caps(graph))
         findings.extend(self.r15_ch340_v3_pin(graph))
         findings.extend(self.r16_duplicate_designators(graph))
+        findings.extend(self.r17_uart_tx_rx_crossover(graph))
+        findings.extend(self.r18_regulator_output_bulk_cap(graph))
+        findings.extend(self.r19_single_pin_named_signal_net(graph))
+        findings.extend(self.r20_power_rail_short_zero_ohm(graph))
         if self.disabled_rules:
             findings = [f for f in findings if f.rule_id.upper() not in self.disabled_rules]
         return findings
@@ -878,6 +882,162 @@ class RuleEngine:
                         evidence=Evidence(
                             source="deterministic_calc",
                             calculation=f"count({des}) = {cnt} > 1",
+                        ),
+                    )
+                )
+        return out
+
+    # ---- R17: UART TX-to-TX / RX-to-RX Miswiring ----
+    def r17_uart_tx_rx_crossover(self, graph: DesignGraph) -> list[Finding]:
+        out: list[Finding] = []
+        for net_name, net in graph.nets.items():
+            if net.is_power or net.is_ground:
+                continue
+            members = graph.components_on_net(net_name)
+            ic_pins = [(c, p) for c, p in members if c.prefix in ("U", "IC", "J")]
+            if len(ic_pins) < 2:
+                continue
+            tx_devs = [c.designator for c, p in ic_pins if (p.name or "").upper() in ("TX", "TXD", "UART_TX", "UTX")]
+            rx_devs = [c.designator for c, p in ic_pins if (p.name or "").upper() in ("RX", "RXD", "UART_RX", "URX")]
+            if len(set(tx_devs)) >= 2:
+                out.append(
+                    Finding(
+                        id=self._next_id("R17"),
+                        rule_id="R17",
+                        title="UART TX 引脚直连未交叉（TX-TX 冲突）",
+                        severity=Severity.CRITICAL,
+                        location=Location(designator=",".join(sorted(set(tx_devs))), pin="TX", net=net_name),
+                        message=f"网络 {net_name} 将多个器件的发送端 ({', '.join(sorted(set(tx_devs)))}) TX 直接短接，UART 通信需 TX 接 RX。",
+                        evidence=Evidence(
+                            source="deterministic_calc",
+                            calculation=f"Net {net_name} connects >=2 TX pins: {sorted(set(tx_devs))}",
+                        ),
+                    )
+                )
+            if len(set(rx_devs)) >= 2 and not tx_devs:
+                out.append(
+                    Finding(
+                        id=self._next_id("R17"),
+                        rule_id="R17",
+                        title="UART RX 引脚直连未交叉（RX-RX 悬空）",
+                        severity=Severity.ERROR,
+                        location=Location(designator=",".join(sorted(set(rx_devs))), pin="RX", net=net_name),
+                        message=f"网络 {net_name} 仅连接了多个器件的接收端 ({', '.join(sorted(set(rx_devs)))}) RX，无发送端驱动。",
+                        evidence=Evidence(
+                            source="deterministic_calc",
+                            calculation=f"Net {net_name} connects >=2 RX pins with 0 TX pins: {sorted(set(rx_devs))}",
+                        ),
+                    )
+                )
+        return out
+
+    # ---- R18: Regulator Output Bulk Capacitor Check ----
+    def r18_regulator_output_bulk_cap(self, graph: DesignGraph) -> list[Finding]:
+        out: list[Finding] = []
+        for comp in graph.components:
+            spec = self._spec(comp)
+            if not spec or spec.category not in ("ldo", "buck"):
+                continue
+            vout_pins = comp.pin_by_name("VOUT", "OUT", "SW")
+            if not vout_pins or not vout_pins[0].net:
+                continue
+            out_net = vout_pins[0].net
+            if out_net not in graph.nets or not graph.nets[out_net].is_power:
+                continue
+            has_bulk = False
+            for other, _ in graph.components_on_net(out_net):
+                if other.prefix == "C" and len(other.pins) >= 2:
+                    other_net = other.pins[1].net if other.pins[0].net == out_net else other.pins[0].net
+                    if other_net and graph.nets.get(other_net) and graph.nets[other_net].is_ground:
+                        cf = parse_capacitance(other.value)
+                        if cf is not None and cf >= 1e-6:
+                            has_bulk = True
+                            break
+            if not has_bulk:
+                out.append(
+                    Finding(
+                        id=self._next_id("R18"),
+                        rule_id="R18",
+                        title="稳压器输出轨缺少 ≥1µF 滤波/储能电容",
+                        severity=Severity.WARNING,
+                        location=Location(
+                            designator=comp.designator,
+                            pin=vout_pins[0].name,
+                            net=out_net,
+                            schematic_name=comp.schematic_name,
+                            page_name=comp.page_name,
+                            primitive_id=comp.primitive_id,
+                        ),
+                        message=f"稳压器 {comp.designator} 输出网络 {out_net} 未检测到 ≥1µF 对地滤波电容，可能导致输出振荡或纹波过大。",
+                        evidence=Evidence(
+                            source="deterministic_calc",
+                            calculation=f"Output rail {out_net} has 0 bulk capacitors (>=1uF) to GND",
+                        ),
+                        fix=PatchOp(
+                            action="add_component",
+                            summary=f"在 {out_net} 与 GND 间补齐 10uF 16V 输出滤波电容",
+                            target={"designator": comp.designator, "net": out_net},
+                            payload={"type": "capacitor", "value": "10uF 16V", "net_a": out_net, "net_b": "GND"},
+                        ),
+                    )
+                )
+        return out
+
+    # ---- R19: Single-Pin Named Signal Net (Net-Label Typo Detector) ----
+    def r19_single_pin_named_signal_net(self, graph: DesignGraph) -> list[Finding]:
+        out: list[Finding] = []
+        for net_name, net in graph.nets.items():
+            if net.is_power or net.is_ground:
+                continue
+            if net_name.startswith("NET_") or net_name.upper().startswith(("NC", "TP", "TEST")):
+                continue
+            if len(net.pins) == 1:
+                des, pnum, pname = net.pins[0]
+                out.append(
+                    Finding(
+                        id=self._next_id("R19"),
+                        rule_id="R19",
+                        title="命名信号网络仅连接 1 个引脚（疑似网络标签拼写错误）",
+                        severity=Severity.WARNING,
+                        location=Location(designator=des, pin=pname or pnum, net=net_name),
+                        message=f"信号网络 {net_name} 全图仅连接到 {des}.{pname or pnum}，请核查是否遗漏对端连接或网络名拼写不一致。",
+                        evidence=Evidence(
+                            source="deterministic_calc",
+                            calculation=f"len(pins({net_name})) == 1 -> ({des}.{pname or pnum})",
+                        ),
+                    )
+                )
+        return out
+
+    # ---- R20: Power Rail Short via Zero-Ohm Resistor ----
+    def r20_power_rail_short_zero_ohm(self, graph: DesignGraph) -> list[Finding]:
+        out: list[Finding] = []
+        for comp in graph.components:
+            if comp.prefix != "R" or len(comp.pins) < 2:
+                continue
+            ohms = parse_resistance(comp.value)
+            if ohms is None or ohms > 1.0:
+                continue
+            n1, n2 = comp.pins[0].net, comp.pins[1].net
+            v1, v2 = graph.net_voltage(n1), graph.net_voltage(n2)
+            if v1 is not None and v2 is not None and abs(v1 - v2) >= 0.5:
+                out.append(
+                    Finding(
+                        id=self._next_id("R20"),
+                        rule_id="R20",
+                        title="0Ω/超低阻值电阻短接不同电压电源轨",
+                        severity=Severity.CRITICAL,
+                        location=Location(
+                            designator=comp.designator,
+                            net=f"{n1}<->{n2}",
+                            schematic_name=comp.schematic_name,
+                            page_name=comp.page_name,
+                            primitive_id=comp.primitive_id,
+                        ),
+                        message=f"电阻 {comp.designator}({comp.value}) 直接短接了 {n1}({v1:g}V) 与 {n2}({v2:g}V)，上电将导致电源短路烧毁！",
+                        evidence=Evidence(
+                            source="deterministic_calc",
+                            calculation=f"R={ohms:g}Ω <= 1Ω across |{v1:g}V - {v2:g}V| = {abs(v1-v2):g}V",
                         ),
                     )
                 )

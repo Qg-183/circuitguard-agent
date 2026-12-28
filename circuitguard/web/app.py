@@ -16,7 +16,9 @@ from circuitguard.bench.runner import run_benchmark
 from circuitguard.eda import EdaBridge, EdaBridgeError
 from circuitguard.graph.model import DesignGraph
 from circuitguard.graph.svg_render import render_topology_svg
+from circuitguard.llm.adapter import load_models_config
 from circuitguard.orchestrator import CircuitGuardOrchestrator
+from circuitguard.review.rules import RuleEngine
 
 app = FastAPI(title="CircuitGuard Agent Web Dashboard")
 
@@ -43,6 +45,21 @@ def api_doctor() -> dict[str, Any]:
         }
     except EdaBridgeError as exc:
         return {"ok": False, "error": str(exc)}
+
+
+@app.get("/api/models")
+def api_models() -> dict[str, Any]:
+    default_key, models = load_models_config()
+    items = [
+        {
+            "key": k,
+            "vendor": cfg.vendor,
+            "model": cfg.model,
+            "configured": cfg.is_configured(),
+        }
+        for k, cfg in models.items()
+    ]
+    return {"default": default_key, "models": items}
 
 
 @app.get("/api/cases")
@@ -154,6 +171,14 @@ def api_run(req: RunRequest) -> dict[str, Any]:
             payload["topology_svg"] = render_topology_svg(g_obj, summary.findings)
         except Exception:  # noqa: BLE001
             payload["topology_svg"] = ""
+    fixed_graph_file = Path(summary.evidence_dir) / "step03_fixed_graph.json"
+    if fixed_graph_file.exists():
+        try:
+            fg_obj = DesignGraph.model_validate_json(fixed_graph_file.read_text(encoding="utf-8"))
+            after_findings = RuleEngine().run_all(fg_obj)
+            payload["after_topology_svg"] = render_topology_svg(fg_obj, after_findings)
+        except Exception:  # noqa: BLE001
+            payload["after_topology_svg"] = ""
     run_folder = Path(summary.evidence_dir).name
     payload["html_report_url"] = f"/api/runs/{run_folder}/report.html"
     payload["csv_report_url"] = f"/api/runs/{run_folder}/findings.csv"
@@ -210,6 +235,7 @@ def index() -> str:
         <option value="">选择内置测试工程...</option>
       </select>
       <input id="targetInput" type="text" placeholder="输入 .eprj3 工程路径或 schematic.json 路径"/>
+      <select id="modelSelect" title="选择大模型厂商"><option value="">默认模型</option></select>
       <label><input type="checkbox" id="llmCheck"/> 启用 LLM 语义审查</label>
       <button onclick="runAgent(false)">仅审查</button>
       <button class="fix" onclick="runAgent(true)">审查 + 一键修复并复验</button>
@@ -243,6 +269,14 @@ async function init() {
     opt.value = c.path; opt.textContent = c.name; sel.appendChild(opt);
   });
   if (cases.length) { sel.value = cases[0].path; document.getElementById('targetInput').value = cases[0].path; }
+  const mdata = await (await fetch('/api/models')).json();
+  const msel = document.getElementById('modelSelect');
+  (mdata.models || []).forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.key;
+    opt.textContent = `${m.configured ? '● ' : '○ '}${m.vendor} (${m.model})`;
+    msel.appendChild(opt);
+  });
   refreshHistory();
 }
 async function runBench() {
@@ -255,11 +289,12 @@ async function runBench() {
 async function runAgent(autoFix) {
   const target = document.getElementById('targetInput').value.trim();
   const enableLlm = document.getElementById('llmCheck').checked;
+  const model = document.getElementById('modelSelect').value || null;
   const rbox = document.getElementById('resultBox');
   rbox.innerHTML = '正在执行审查与验证，请稍候...';
   const res = await fetch('/api/run', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ target, auto_fix: autoFix, enable_llm: enableLlm })
+    body: JSON.stringify({ target, auto_fix: autoFix, enable_llm: enableLlm, model })
   });
   const data = await res.json();
   if (!res.ok) { rbox.innerHTML = '错误: ' + JSON.stringify(data); return; }
@@ -280,14 +315,23 @@ async function runAgent(autoFix) {
     html += `<div style="margin-top:8px;color:#4ade80"><b>修复复验：</b>问题数 ${fr.before_findings} → ${fr.after_findings} | 回滚: ${fr.rolled_back} ${fr.rollback_reason || ''}</div>`;
   }
   if (data.topology_svg) {
-    html += `<div style="margin-top:12px"><b>电路拓扑与故障定位图：</b><div style="margin-top:6px">${data.topology_svg}</div></div>`;
+    html += `<div style="margin-top:12px"><b>修复前 · 电路拓扑与故障定位图：</b><div style="margin-top:6px">${data.topology_svg}</div></div>`;
+  }
+  if (data.after_topology_svg) {
+    html += `<div style="margin-top:12px"><b style="color:#4ade80">修复后 · 二次复验拓扑图：</b><div style="margin-top:6px">${data.after_topology_svg}</div></div>`;
   }
   if (data.findings.length) {
-    html += '<table><tr><th>ID</th><th>规则</th><th>严重度</th><th>位置</th><th>问题描述</th><th>证据 / 计算依据</th><th>自动修复</th></tr>';
+    html += `<div style="margin-top:12px" class="row"><b>筛选严重度：</b>
+      <button class="sec" onclick="filterSev('ALL')">全部 (${data.findings.length})</button>
+      <button class="sec" onclick="filterSev('致命')">致命</button>
+      <button class="sec" onclick="filterSev('错误')">错误</button>
+      <button class="sec" onclick="filterSev('警告')">警告</button>
+    </div>`;
+    html += '<table id="findTable"><tr><th>ID</th><th>规则</th><th>严重度</th><th>位置</th><th>问题描述</th><th>证据 / 计算依据</th><th>自动修复</th></tr>';
     for (const f of data.findings) {
       const loc = [f.location.designator, f.location.pin, f.location.net].filter(Boolean).join('/');
       const ev = (f.evidence && (f.evidence.calculation || f.evidence.quote)) || '-';
-      html += `<tr><td>${f.id}</td><td>${f.rule_id}</td><td><span class="badge ${f.severity}">${f.severity}</span></td><td>${loc}</td><td>${f.message}</td><td style="color:#94a3b8;font-size:12px">${ev}</td><td>${f.fix ? f.fix.summary : '-'}</td></tr>`;
+      html += `<tr data-sev="${f.severity}"><td>${f.id}</td><td>${f.rule_id}</td><td><span class="badge ${f.severity}">${f.severity}</span></td><td>${loc}</td><td>${f.message}</td><td style="color:#94a3b8;font-size:12px">${ev}</td><td>${f.fix ? f.fix.summary : '-'}</td></tr>`;
     }
     html += '</table>';
   } else {
@@ -295,6 +339,11 @@ async function runAgent(autoFix) {
   }
   rbox.innerHTML = html;
   refreshHistory();
+}
+function filterSev(sev) {
+  document.querySelectorAll('#findTable tr[data-sev]').forEach(tr => {
+    tr.style.display = (sev === 'ALL' || tr.dataset.sev === sev) ? '' : 'none';
+  });
 }
 init();
 </script>

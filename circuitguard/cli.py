@@ -79,13 +79,22 @@ def bench(
     cases_dir: Path = typer.Option(Path("cases"), "--cases", help="测试用例目录"),
     models: Optional[str] = typer.Option(None, "--models", help="逗号分隔的模型 key，留空则自动测试所有已配置模型 + 确定性基线"),
     out: Path = typer.Option(Path("bench/report.md"), "--out", help="基准报告输出路径"),
+    workers: int = typer.Option(3, "--workers", "-w", help="并发评测线程数（默认 3，可提速 3x）"),
 ) -> None:
-    """用同一版本和同一组测试工程横向评测多家模型厂商。"""
+    """用同一版本和同一组测试工程横向评测多家模型厂商（支持并发加速）。"""
     from circuitguard.bench.runner import run_benchmark
 
     model_list = [m.strip() for m in models.split(",") if m.strip()] if models else None
-    report_path = run_benchmark(cases_dir=cases_dir, model_keys=model_list, output_path=out)
+    report_path = run_benchmark(cases_dir=cases_dir, model_keys=model_list, output_path=out, workers=workers)
     console.print(f"[green]Benchmark 完成，报告已生成:[/green] {report_path}")
+
+
+@app.command()
+def mcp() -> None:
+    """启动 stdio MCP Server，供其他 AI Agent 宿主直接调用 CircuitGuard 审查与修复工具。"""
+    from circuitguard.mcp_server import run_stdio_server
+
+    run_stdio_server()
 
 
 @app.command()
@@ -108,8 +117,12 @@ def rules() -> None:
         ("R14", "警告", "晶振负载电容不匹配", "计算 Ceff=(C1*C2)/(C1+C2)+3pF 偏差 >25%"),
         ("R15", "致命", "CH340 5V 供电 V3 引脚误接", "5V 下 V3 误接 5V 检测（应接 0.1µF 退耦到地）"),
         ("R16", "错误", "重复器件位号", "检测原理图中重复位号防止网表/BOM 映射冲突"),
+        ("R17", "致命/错误", "UART TX/RX 未交叉直连", "检测多个 TX-TX 短接或 RX-RX 悬空"),
+        ("R18", "警告", "稳压器输出缺少储能电容", "核查 LDO/Buck 输出轨 ≥1µF 对地滤波电容"),
+        ("R19", "警告", "单引脚命名信号网络", "捕获网络标签拼写错误导致的悬空孤立网络"),
+        ("R20", "致命", "0Ω 电阻短接不同电源轨", "防止不同电压电源轨直接短路烧毁"),
     ]
-    table = Table(title="CircuitGuard 确定性规则目录（R01–R16）")
+    table = Table(title="CircuitGuard 确定性规则目录（R01–R20）")
     table.add_column("ID", style="cyan")
     table.add_column("严重度")
     table.add_column("规则名称")

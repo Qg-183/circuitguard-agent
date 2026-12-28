@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import shutil
 import tempfile
@@ -36,12 +37,13 @@ def run_benchmark(
     cases_dir: Path = Path("cases"),
     model_keys: Optional[list[str]] = None,
     output_path: Path = Path("bench/report.md"),
+    workers: int = 3,
 ) -> Path:
     _, models = load_models_config()
     cases = _discover_cases(cases_dir)
 
     targets: list[tuple[str, str, str, Optional[str], bool]] = [
-        ("deterministic-baseline", "Built-in RuleEngine", "R01-R16 v0.1.0", None, False)
+        ("deterministic-baseline", "Built-in RuleEngine", "R01-R20 v0.1.0", None, False)
     ]
     if model_keys:
         for k in model_keys:
@@ -53,8 +55,8 @@ def run_benchmark(
             if cfg.is_configured() and cfg.api_key_env:
                 targets.append((k, cfg.vendor, cfg.model, k, True))
 
-    rows: list[dict[str, Any]] = []
-    for idx, (key_name, vendor, model_ver, mkey, use_llm) in enumerate(targets, start=1):
+    def _eval_target(idx_target: tuple[int, tuple[str, str, str, Optional[str], bool]]) -> tuple[int, dict[str, Any]]:
+        idx, (key_name, vendor, model_ver, mkey, use_llm) = idx_target
         print(f"[{idx}/{len(targets)}] Benchmarking {vendor} ({model_ver}) ...", flush=True)
         orch = CircuitGuardOrchestrator(model_key=mkey)
         total_expected = 0
@@ -68,8 +70,6 @@ def run_benchmark(
         for _, sch_path, expected in cases:
             run_target = sch_path
             tmp_bench_dir: Optional[Path] = None
-            # For real .eprj3 projects, benchmark on an isolated copy inside runs/.tmp_bench
-            # so repo test fixtures are never mutated in place.
             if sch_path.suffix.lower() == ".eprj3":
                 tmp_root = Path("runs") / ".tmp_bench"
                 tmp_root.mkdir(parents=True, exist_ok=True)
@@ -101,19 +101,31 @@ def run_benchmark(
         recall = (total_recalled / total_expected * 100.0) if total_expected else 100.0
         fix_rate = (total_fixed / total_fixable * 100.0) if total_fixable else 100.0
         passed_all = (llm_errors == 0) and (recall >= 90.0) and (fix_rate >= 80.0) and (false_positives <= 1)
-        rows.append(
-            {
-                "key": key_name,
-                "vendor": vendor,
-                "model": model_ver,
-                "cases": len(cases),
-                "recall": f"{recall:.1f}% ({total_recalled}/{total_expected})",
-                "fp": false_positives,
-                "fix_rate": f"{fix_rate:.1f}% ({total_fixed}/{total_fixable})",
-                "elapsed_ms": elapsed_ms,
-                "status": "PASS" if passed_all else f"WARN (llm_err={llm_errors})",
-            }
-        )
+        return idx, {
+            "key": key_name,
+            "vendor": vendor,
+            "model": model_ver,
+            "cases": len(cases),
+            "recall": f"{recall:.1f}% ({total_recalled}/{total_expected})",
+            "fp": false_positives,
+            "fix_rate": f"{fix_rate:.1f}% ({total_fixed}/{total_fixable})",
+            "elapsed_ms": elapsed_ms,
+            "status": "PASS" if passed_all else f"WARN (llm_err={llm_errors})",
+        }
+
+    indexed_rows: list[tuple[int, dict[str, Any]]] = []
+    max_w = max(1, min(workers, len(targets)))
+    if max_w == 1:
+        for item in enumerate(targets, start=1):
+            indexed_rows.append(_eval_target(item))
+    else:
+        with ThreadPoolExecutor(max_workers=max_w) as pool:
+            futs = [pool.submit(_eval_target, item) for item in enumerate(targets, start=1)]
+            for fut in as_completed(futs):
+                indexed_rows.append(fut.result())
+
+    indexed_rows.sort(key=lambda x: x[0])
+    rows = [r for _, r in indexed_rows]
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     cmd_models = ",".join(r["key"] for r in rows if r["key"] != "deterministic-baseline")

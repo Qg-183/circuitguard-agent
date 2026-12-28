@@ -8,6 +8,7 @@ Provides:
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 import json
 import math
 from pathlib import Path
@@ -147,18 +148,34 @@ def _parse_esch2_page(esch2_path: Path, sch_name: str, page_name: str) -> tuple[
             if w_name:
                 group_names.setdefault(wg_key, set()).add(str(w_name))
 
-    # 1b. T-junction detection: union any point lying on a horizontal/vertical wire segment
+    # 1b. T-junction detection in O(S log P) using sorted x/y coordinate buckets
+    ys_by_x: dict[int, list[int]] = {}
+    xs_by_y: dict[int, list[int]] = {}
+    for px, py in all_points:
+        ys_by_x.setdefault(px, []).append(py)
+        xs_by_y.setdefault(py, []).append(px)
+    for ys in ys_by_x.values():
+        ys.sort()
+    for xs in xs_by_y.values():
+        xs.sort()
+
     for x1, y1, x2, y2, seg_node in wire_segments:
         if x1 == x2:
             ylo, yhi = (y1, y2) if y1 <= y2 else (y2, y1)
-            for px, py in all_points:
-                if px == x1 and ylo < py < yhi:
-                    uf.union(seg_node, _pt_key((px, py)))
+            ys = ys_by_x.get(x1)
+            if ys:
+                lo_i = bisect_right(ys, ylo)
+                hi_i = bisect_left(ys, yhi)
+                for py in ys[lo_i:hi_i]:
+                    uf.union(seg_node, _pt_key((x1, py)))
         elif y1 == y2:
             xlo, xhi = (x1, x2) if x1 <= x2 else (x2, x1)
-            for px, py in all_points:
-                if py == y1 and xlo < px < xhi:
-                    uf.union(seg_node, _pt_key((px, py)))
+            xs = xs_by_y.get(y1)
+            if xs:
+                lo_i = bisect_right(xs, xlo)
+                hi_i = bisect_left(xs, xhi)
+                for px in xs[lo_i:hi_i]:
+                    uf.union(seg_node, _pt_key((px, y1)))
 
     # 2. Separate real components vs net flags vs drawing frames
     real_comps: list[tuple[Component, list[tuple[Pin, tuple[str, int, int]]]]] = []
