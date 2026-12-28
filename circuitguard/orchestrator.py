@@ -147,7 +147,7 @@ class CircuitGuardOrchestrator:
                     summary.warnings.append(f"LLM 审查调用失败已降级: {llm_resp.error}")
                 all_findings.extend(llm_findings)
             elif enable_llm and not self.adapter:
-                summary.warnings.append("未检测到可用大模型 API Key，本次仅运行确定性规则引擎（R01–R14）。")
+                summary.warnings.append("未检测到可用大模型 API Key，本次仅运行确定性规则引擎（R01–R21）。")
 
             summary.findings = all_findings
             (ev_dir / "step02_findings.json").write_text(

@@ -241,6 +241,16 @@
   .fix-banner.rollback { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.4); color: #fda4af; }
   .spinner { width: 16px; height: 16px; border: 2px solid rgba(34,211,238,0.25); border-top-color: var(--cyan); border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 9999;
+    max-width: 420px; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+    background: rgba(15, 23, 42, 0.96); color: #f8fafc;
+    border: 1px solid rgba(34, 211, 238, 0.4); box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    opacity: 0; transform: translateY(10px); pointer-events: none; transition: all 0.22s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.ok { border-color: rgba(16, 185, 129, 0.55); color: #6ee7b7; }
+  .toast.err { border-color: rgba(244, 63, 94, 0.55); color: #fda4af; }
 
   /* ---- Embedded / Compact Mini-Window Mode (?embed=1 or narrow viewport) ---- */
   body.embed { flex-direction: column; }
@@ -372,6 +382,14 @@
           <h2><span>🔥</span> What-If 电源冲击与热耗散推演</h2>
           <span style="font-size:12px;color:var(--muted)">基于电源树有向图不动点电压传播 + R01–R21</span>
         </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:9px 12px;border-radius:10px;background:rgba(5,8,17,0.7);border:1px solid var(--border);font-size:12.5px">
+          <div>当前工程：<code id="wiTargetLabel" style="color:var(--cyan)">未选择</code></div>
+          <div class="btn-row">
+            <button class="btn-ghost btn-sm" onclick="applyWiPreset('5V', 24)">5V → 24V</button>
+            <button class="btn-ghost btn-sm" onclick="applyWiPreset('12V', 24)">12V → 24V</button>
+            <button class="btn-ghost btn-sm" onclick="applyWiPreset('3V3', 5)">3V3 → 5V</button>
+          </div>
+        </div>
         <div class="ctrl-grid">
           <input id="wiNet" type="text" value="5V" placeholder="目标电源网络名，如 5V 或 12V"/>
           <input id="wiVolt" type="text" value="24" placeholder="冲击目标电压 (V)，如 24"/>
@@ -417,12 +435,35 @@
   </div>
 </main>
 
+<div id="toast" class="toast"></div>
 <script>
+let toastTimer = null;
+function showToast(msg, kind = 'ok') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'toast show ' + kind;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function syncWhatIfTarget() {
+  const lbl = document.getElementById('wiTargetLabel');
+  if (lbl) lbl.textContent = document.getElementById('targetInput').value.trim() || '未选择';
+}
+
+function applyWiPreset(net, volt) {
+  document.getElementById('wiNet').value = net;
+  document.getElementById('wiVolt').value = String(volt);
+  runWhatIf();
+}
+
 function switchTab(id, btn) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(t => t.classList.remove('active'));
   document.getElementById('tab-' + id).classList.add('active');
   if (btn) btn.classList.add('active');
+  if (id === 'whatif') syncWhatIfTarget();
 }
 
 function quickDemo(keyword, autoFix) {
@@ -488,12 +529,35 @@ async function openInEda() {
     body: JSON.stringify({ target })
   });
   const d = await r.json();
-  alert(r.ok && d.ok ? '已在嘉立创 EDA 中打开该工程！' : ('无法打开：' + (d.detail || d.error || '请确认路径为真实 .eprj3 文件')));
+  if (r.ok && d.ok) {
+    showToast('✅ 已在嘉立创 EDA 中打开该工程！', 'ok');
+  } else {
+    showToast('⚠️ 无法打开：' + (d.detail || d.error || '请确认路径为真实 .eprj3 文件'), 'err');
+  }
+}
+
+async function loadLatestBench() {
+  try {
+    const res = await (await fetch('/api/bench/latest')).json();
+    if (!res.ok || !res.markdown) return;
+    const bbox = document.getElementById('benchBox');
+    let html = `<div class="fix-banner">已加载最新实测多模型评测成绩单（<code>${res.path}</code>）</div>`;
+    if (res.rows && res.rows.length) {
+      html += '<table><tr><th>模型配置</th><th>厂商</th><th>状态</th><th>检出 / 修复</th><th>耗时</th></tr>' +
+        res.rows.slice(0, 12).map(cols => {
+          const c0 = cols[0] || '', c1 = cols[1] || '', c2 = cols[2] || '', c3 = cols[3] || '', c4 = cols[4] || '';
+          return `<tr><td><code>${c0}</code></td><td>${c1}</td><td><b style="color:var(--emerald)">${c2}</b></td><td>${c3}</td><td style="color:var(--muted)">${c4}</td></tr>`;
+        }).join('') + '</table>';
+    } else {
+      html += `<pre>${res.markdown}</pre>`;
+    }
+    bbox.innerHTML = html;
+  } catch (_) {}
 }
 
 async function init() {
-  try {
-    const doc = await (await fetch('/api/doctor')).json();
+  // Non-blocking background EDA CLI status check (saves ~3.4s on initial load)
+  fetch('/api/doctor').then(r => r.json()).then(doc => {
     const dbox = document.getElementById('doctorBox');
     if (doc.ok && doc.doctor?.connected) {
       dbox.innerHTML = `<span class="pulse ok"></span><div><b>JLCEDA Pro v${doc.version}</b><div style="color:var(--muted);font-size:11px">CLI 已连通 · 19ms 极速通道</div></div>`;
@@ -502,10 +566,14 @@ async function init() {
     } else {
       dbox.innerHTML = `<span class="pulse"></span><div><b>原生离线模式</b><div style="color:var(--muted);font-size:11px">支持 .eprj3/.esch2 直接体检</div></div>`;
     }
-  } catch (e) {}
+  }).catch(() => {});
 
-  const cases = await (await fetch('/api/cases')).json();
-  const locals = await (await fetch('/api/discover-local')).json();
+  const [cases, locals, mdata] = await Promise.all([
+    fetch('/api/cases').then(r => r.json()).catch(() => []),
+    fetch('/api/discover-local').then(r => r.json()).catch(() => []),
+    fetch('/api/models').then(r => r.json()).catch(() => ({ models: [] })),
+  ]);
+
   const sel = document.getElementById('caseSelect');
   const sb = document.getElementById('sidebarCases');
   const all = [...cases, ...locals];
@@ -520,14 +588,18 @@ async function init() {
       btn.onclick = () => {
         switchTab('workbench', document.querySelectorAll('.nav-item')[0]);
         sel.value = c.path; document.getElementById('targetInput').value = c.path;
+        syncWhatIfTarget();
         runAgent(false);
       };
       sb.appendChild(btn);
     }
   });
-  if (cases.length) { sel.value = cases[0].path; document.getElementById('targetInput').value = cases[0].path; }
+  if (cases.length) {
+    sel.value = cases[0].path;
+    document.getElementById('targetInput').value = cases[0].path;
+    syncWhatIfTarget();
+  }
 
-  const mdata = await (await fetch('/api/models')).json();
   const msel = document.getElementById('modelSelect');
   (mdata.models || []).forEach(m => {
     const opt = document.createElement('option');
@@ -539,6 +611,7 @@ async function init() {
   setupDropzone();
   loadRules();
   refreshHistory();
+  loadLatestBench();
 }
 
 async function runWhatIf() {

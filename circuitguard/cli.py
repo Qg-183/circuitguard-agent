@@ -74,7 +74,7 @@ def fix(
     target: Path = typer.Argument(..., help="本地 .eprj3 工程目录或离线测试 JSON 文件"),
     auto: bool = typer.Option(False, "--auto", help="跳过确认直接执行原地修复并复验"),
     model: Optional[str] = typer.Option(None, "--model", "-m", help="models.yaml 中的模型名"),
-    no_llm: bool = typer.Option(False, "--no-llm", help="仅运行确定性规则引擎（R01-R14）"),
+    no_llm: bool = typer.Option(False, "--no-llm", help="仅运行确定性规则引擎（R01-R21）"),
 ) -> None:
     """执行事务化原地修复、自动复验（失败自动回滚）。"""
     orch = CircuitGuardOrchestrator(model_key=model)
@@ -140,7 +140,7 @@ def mcp() -> None:
 
 @app.command()
 def rules() -> None:
-    """列出内置的 16 条确定性电气安全规则（R01–R16）。"""
+    """列出内置的 21 条确定性电气安全规则（R01–R21）。"""
     rule_catalog = [
         ("R01", "致命/错误", "电容耐压降额不足", "陶瓷 1.5x / 钽电容 2.0x 降额校验 + 自动升级标准耐压"),
         ("R02", "致命/错误", "电阻功耗超过降额上限", "按封装额定功率 50% 降额精确计算 P=V²/R"),

@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import shutil
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -308,10 +310,50 @@ def api_whatif(req: WhatIfRequest) -> dict[str, Any]:
     return rep.model_dump()
 
 
+@app.get("/api/bench/latest")
+def api_bench_latest() -> dict[str, Any]:
+    """Return the latest saved multi-model benchmark report if present."""
+    rp = Path("bench/report.md")
+    if not rp.exists():
+        return {"ok": False, "path": str(rp), "markdown": "", "rows": []}
+    md = rp.read_text(encoding="utf-8")
+    rows: list[list[str]] = []
+    for line in md.splitlines():
+        s = line.strip()
+        if s.startswith("|") and s.endswith("|") and not set(s.replace("|", "").replace("-", "").replace(":", "").strip()) == set():
+            cells = [c.strip() for c in s.strip("|").split("|")]
+            if cells and cells[0] not in {"模型 Key", "模型"}:
+                rows.append(cells)
+    return {"ok": True, "path": str(rp), "markdown": md, "rows": rows}
+
+
 @app.post("/api/bench")
 def api_bench() -> dict[str, Any]:
     out = run_benchmark(cases_dir=Path("cases"), output_path=Path("bench/report.md"))
     return {"ok": True, "path": str(out), "markdown": out.read_text(encoding="utf-8")}
+
+
+def _stage_demo_sandbox_if_builtin(target: Path) -> tuple[Path, bool]:
+    """Protect built-in cases/ fixtures during Web auto-fix so repeated demos stay reproducible."""
+    cases_root = Path("cases").resolve()
+    resolved = target.resolve()
+    try:
+        resolved.relative_to(cases_root)
+    except ValueError:
+        return target, False
+
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    sandbox_base = Path("runs") / ".demo_sandbox" / f"{stamp}_{resolved.parent.name}"
+    if resolved.suffix.lower() == ".eprj3":
+        shutil.copytree(resolved.parent, sandbox_base)
+        return sandbox_base / resolved.name, True
+    sandbox_base.mkdir(parents=True, exist_ok=True)
+    dst = sandbox_base / resolved.name
+    shutil.copy2(resolved, dst)
+    ds_src = resolved.parent / "datasheets"
+    if ds_src.exists() and ds_src.is_dir():
+        shutil.copytree(ds_src, sandbox_base / "datasheets")
+    return dst, True
 
 
 @app.post("/api/run")
@@ -319,14 +361,20 @@ def api_run(req: RunRequest) -> dict[str, Any]:
     target = Path(req.target)
     if not target.exists():
         raise HTTPException(status_code=404, detail=f"路径不存在: {req.target}")
+    effective_target = target
+    sandbox_demo = False
+    if req.auto_fix:
+        effective_target, sandbox_demo = _stage_demo_sandbox_if_builtin(target)
+
     orch = CircuitGuardOrchestrator(model_key=req.model)
     summary = orch.run(
-        target,
+        effective_target,
         auto_fix=req.auto_fix,
         dry_run=not req.auto_fix,
         enable_llm=req.enable_llm,
     )
     payload = summary.model_dump()
+    payload["sandbox_demo"] = sandbox_demo
     graph_file = Path(summary.evidence_dir) / "step01_design_graph.json"
     if graph_file.exists():
         g_raw = graph_file.read_text(encoding="utf-8")

@@ -55,3 +55,29 @@ def test_eext_package_integrity() -> None:
         iframe_html = zf.read("iframe/index.html").decode("utf-8")
         assert "/?embed=1" in iframe_html
         assert "/api/health" in iframe_html
+
+
+def test_builtin_case_autofix_uses_demo_sandbox() -> None:
+    client = TestClient(app)
+    orig_path = REPO_ROOT / "cases" / "case1_power_buck_charger" / "schematic.json"
+    before_text = orig_path.read_text(encoding="utf-8")
+
+    resp = client.post(
+        "/api/run",
+        json={"target": str(orig_path), "auto_fix": True, "enable_llm": False},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["sandbox_demo"] is True
+    assert data["fix_report"]["before_findings"] == 3
+    assert data["fix_report"]["after_findings"] == 0
+    # Built-in fixture must remain untouched for repeatable demos
+    assert orig_path.read_text(encoding="utf-8") == before_text
+
+
+def test_bench_latest_endpoint() -> None:
+    client = TestClient(app)
+    resp = client.get("/api/bench/latest")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "ok" in data and "rows" in data

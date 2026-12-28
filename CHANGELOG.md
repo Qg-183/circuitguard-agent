@@ -7,7 +7,8 @@
 - **嘉立创 EDA 内嵌小窗口插件（`.eext`）与桌面迷你小窗**：
   - 新增原生嘉立创 EDA 专业版扩展插件 `extensions/circuitguard-panel.eext`（`extension.json` + `edaEsbuildExportName` 入口 + `eda.sys_IFrame.openIFrame` 可拖拽/折叠浮动窗口 + 自动探测重连壳页面）；
   - 新增 `circuitguard app` 命令与 `start_mini_window.bat` 一键无地址栏桌面精简小窗启动器；
-  - Web 工作台新增 `?embed=1` 紧凑小窗模式（窄屏自动将侧边栏切换为顶部迷你导航栏）、`/api/health` 极速探测端点与 `CORSMiddleware` 跨域支持。
+  - Web 工作台新增 `?embed=1` 紧凑小窗模式（窄屏自动将侧边栏切换为顶部迷你导航栏）、`/api/health` 极速探测端点与 `CORSMiddleware` 跨域支持；
+  - Web 首屏初始化改为非阻塞并行加载（消除 `/api/doctor` 3.4s 阻塞，首屏快 100x），新增内置演示样例自动沙箱保护、`GET /api/bench/latest` 成绩单自动渲染、What-If 当前工程条与一键预设、深色 Toast 提示并统一全部 `R01–R21` 文案。
 
 ## v0.1.0（2026-12-27）
 
