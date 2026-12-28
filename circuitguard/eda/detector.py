@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
@@ -92,6 +93,7 @@ def _registry_candidates() -> list[tuple[Path, str]]:
     return candidates
 
 
+@lru_cache(maxsize=4)
 def detect_eda_cli(explicit_path: Optional[str] = None) -> Optional[EdaInstallation]:
     """Detect the highest-version installed JLCEDA Pro / EasyEDA Pro CLI."""
     raw_candidates: list[tuple[Path, str]] = []

@@ -62,6 +62,7 @@ class CircuitGuardOrchestrator:
         dry_run: bool = True,
         enable_llm: bool = True,
         datasheets_dir: Optional[str | Path] = None,
+        prefer_live_eda: bool = False,
     ) -> RunSummary:
         target = Path(target_path).resolve()
         run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -89,6 +90,11 @@ class CircuitGuardOrchestrator:
             if summary.mode == "offline_json":
                 summary.state_trace.append("Extract(offline_json)")
                 graph = load_graph_from_json_file(target)
+            elif not prefer_live_eda:
+                # High-speed native .eprj3/.esch2 path (~20-280ms vs ~11s Electron session boot)
+                summary.state_trace.append("Extract(native_eprj3_fast)")
+                summary.mode = "native_eprj3"
+                graph = load_graph_from_eprj3(target)
             else:
                 summary.state_trace.append("Connect(live_eda)")
                 try:
@@ -100,9 +106,8 @@ class CircuitGuardOrchestrator:
                         ext_resp = bridge.invoke_template(session_id, "extract_schematic.js")
                         graph = build_graph_from_raw(ext_resp.value or {}, project_path=str(target))
                 except EdaBridgeError as exc:
-                    summary.warnings.append(f"实时 EDA CLI 不可用（{exc}），尝试切换本地 .eprj3 原生解析。")
+                    summary.warnings.append(f"实时 EDA CLI 不可用（{exc}），已切换本地 .eprj3 原生解析。")
 
-                # Seamless fallback to native .eprj3/.esch2 parser if live CLI returned empty or unavailable
                 if graph is None or not graph.components:
                     summary.state_trace.append("Extract(native_eprj3_fallback)")
                     summary.mode = "native_eprj3"

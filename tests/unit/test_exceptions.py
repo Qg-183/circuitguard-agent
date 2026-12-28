@@ -55,7 +55,7 @@ def test_exception_eda_unavailable_falls_back_to_native_eprj3(tmp_path: Path):
     )
     orch = CircuitGuardOrchestrator(runs_dir=tmp_path / "runs")
     with patch("circuitguard.orchestrator.EdaBridge", side_effect=EdaBridgeError("未检测到客户端")):
-        summary = orch.run(tmp_path / "demo.eprj3", enable_llm=False)
+        summary = orch.run(tmp_path / "demo.eprj3", enable_llm=False, prefer_live_eda=True)
 
     assert summary.mode == "native_eprj3"
     assert "Extract(native_eprj3_fallback)" in summary.state_trace

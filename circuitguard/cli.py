@@ -52,12 +52,20 @@ def doctor(
 def review(
     target: Path = typer.Argument(..., help="本地 .eprj3 工程目录或离线测试 JSON 文件"),
     model: Optional[str] = typer.Option(None, "--model", "-m", help="models.yaml 中的模型名"),
-    no_llm: bool = typer.Option(False, "--no-llm", help="仅运行确定性规则引擎（R01-R14）"),
+    no_llm: bool = typer.Option(False, "--no-llm", help="仅运行确定性规则引擎（R01-R21）"),
     datasheets: Optional[Path] = typer.Option(None, "--datasheets", help="芯片手册 PDF 目录"),
+    live_eda: bool = typer.Option(False, "--live-eda", help="强制通过实时 EDA 桌面会话提取（默认走毫秒级原生 .eprj3 极速通道）"),
 ) -> None:
     """对原理图执行双核审查（只读，不修改工程）。"""
     orch = CircuitGuardOrchestrator(model_key=model)
-    summary = orch.run(target, auto_fix=False, dry_run=True, enable_llm=not no_llm, datasheets_dir=datasheets)
+    summary = orch.run(
+        target,
+        auto_fix=False,
+        dry_run=True,
+        enable_llm=not no_llm,
+        datasheets_dir=datasheets,
+        prefer_live_eda=live_eda,
+    )
     _print_summary(summary)
 
 
