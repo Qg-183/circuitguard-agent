@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
@@ -22,6 +23,13 @@ from circuitguard.review.rules import RuleEngine
 from circuitguard.review.whatif import run_whatif_analysis
 
 app = FastAPI(title="CircuitGuard Agent Web Dashboard")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -96,6 +104,11 @@ def _compute_health_score(findings: list[dict[str, Any]]) -> dict[str, Any]:
 @app.get("/favicon.ico")
 def favicon() -> Response:
     return Response(content=FAVICON_SVG, media_type="image/svg+xml")
+
+
+@app.get("/api/health")
+def api_health() -> dict[str, Any]:
+    return {"ok": True, "app": "CircuitGuard", "version": "1.0"}
 
 
 @app.get("/api/rules")

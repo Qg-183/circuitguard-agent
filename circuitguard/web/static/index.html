@@ -241,6 +241,44 @@
   .fix-banner.rollback { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.4); color: #fda4af; }
   .spinner { width: 16px; height: 16px; border: 2px solid rgba(34,211,238,0.25); border-top-color: var(--cyan); border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---- Embedded / Compact Mini-Window Mode (?embed=1 or narrow viewport) ---- */
+  body.embed { flex-direction: column; }
+  body.embed .sidebar {
+    width: 100%; min-width: 0; height: auto; flex-direction: row; align-items: center;
+    padding: 8px 12px; gap: 8px; border-right: none; border-bottom: 1px solid var(--border);
+    overflow-x: auto; overflow-y: hidden; flex-shrink: 0;
+  }
+  body.embed .brand { padding: 0 10px 0 0; border-bottom: none; border-right: 1px solid var(--border); gap: 8px; flex-shrink: 0; }
+  body.embed .brand-icon { width: 30px; height: 30px; font-size: 13px; border-radius: 8px; }
+  body.embed .brand-title { font-size: 13px; white-space: nowrap; }
+  body.embed .brand-sub { display: none; }
+  body.embed .eda-card { display: none; }
+  body.embed .nav-label, body.embed .quick-cases { display: none; }
+  body.embed .nav-item {
+    width: auto; padding: 6px 10px; margin-bottom: 0; font-size: 12px; white-space: nowrap; gap: 6px;
+  }
+  body.embed .nav-badge { display: none; }
+  body.embed .main { height: auto; flex: 1; padding: 12px 14px 28px; }
+  body.embed .card { padding: 14px 15px; border-radius: 12px; margin-bottom: 12px; }
+  body.embed .dropzone { padding: 8px 12px; margin-bottom: 10px; font-size: 12px; }
+  body.embed .ctrl-grid { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  body.embed .hero { padding: 18px 16px; }
+  body.embed .hero h3 { font-size: 16px; }
+  body.embed .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 860px) {
+    body { flex-direction: column; }
+    .sidebar {
+      width: 100%; min-width: 0; height: auto; flex-direction: row; align-items: center;
+      padding: 8px 12px; gap: 8px; border-right: none; border-bottom: 1px solid var(--border);
+      overflow-x: auto; overflow-y: hidden; flex-shrink: 0;
+    }
+    .brand { padding: 0 10px 0 0; border-bottom: none; border-right: 1px solid var(--border); gap: 8px; flex-shrink: 0; }
+    .brand-icon { width: 30px; height: 30px; font-size: 13px; border-radius: 8px; }
+    .brand-sub, .eda-card, .nav-label, .quick-cases, .nav-badge { display: none; }
+    .nav-item { width: auto; padding: 6px 10px; margin-bottom: 0; font-size: 12px; white-space: nowrap; }
+    .main { height: auto; flex: 1; padding: 12px 14px 28px; }
+  }
 </style>
 </head>
 <body>
@@ -648,6 +686,10 @@ function filterSev(sev) {
   document.querySelectorAll('#findingCards .finding-card').forEach(el => {
     el.style.display = (sev === 'ALL' || el.dataset.sev === sev) ? '' : 'none';
   });
+}
+
+if (new URLSearchParams(location.search).get('embed') === '1') {
+  document.body.classList.add('embed');
 }
 
 init().then(() => {

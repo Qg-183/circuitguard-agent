@@ -1,0 +1,98 @@
+{
+  "name": "circuitguard-panel",
+  "uuid": "c1a2e3f4b5d64789a0b1c2d3e4f5a601",
+  "displayName": "CircuitGuard 芯盾 · AI 原理图审查与修复",
+  "description": "在嘉立创EDA专业版内直接以浮动小窗口运行 CircuitGuard 芯盾：21条确定性规则 + 多模型语义审查 + 事务化一键修复 + What-If 升压推演。",
+  "version": "1.0.0",
+  "publisher": "CircuitGuard",
+  "engines": {
+    "eda": "^2.2.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "extension-store",
+    "url": "https://github.com/Qg-183/circuitguard-agent"
+  },
+  "categories": "Schematic",
+  "keywords": [
+    "AI",
+    "Agent",
+    "ERC",
+    "Schematic",
+    "CircuitGuard"
+  ],
+  "images": {
+    "logo": "./images/logo.png"
+  },
+  "homepage": "https://github.com/Qg-183/circuitguard-agent",
+  "bugs": "https://github.com/Qg-183/circuitguard-agent/issues",
+  "activationEvents": {},
+  "entry": "./dist/index",
+  "dependentExtensions": {},
+  "headerMenus": {
+    "home": [
+      {
+        "id": "cgRootHome",
+        "title": "CircuitGuard 芯盾",
+        "menuItems": [
+          {
+            "id": "cgOpenHome",
+            "title": "打开审查与修复小窗口",
+            "registerFn": "openPanel"
+          },
+          {
+            "id": "cgCloseHome",
+            "title": "关闭小窗口",
+            "registerFn": "closePanel"
+          },
+          {
+            "id": "cgAboutHome",
+            "title": "关于 CircuitGuard...",
+            "registerFn": "about"
+          }
+        ]
+      }
+    ],
+    "sch": [
+      {
+        "id": "cgRootSch",
+        "title": "CircuitGuard 芯盾",
+        "menuItems": [
+          {
+            "id": "cgOpenSch",
+            "title": "打开审查与修复小窗口",
+            "registerFn": "openPanel"
+          },
+          {
+            "id": "cgCloseSch",
+            "title": "关闭小窗口",
+            "registerFn": "closePanel"
+          },
+          {
+            "id": "cgAboutSch",
+            "title": "关于 CircuitGuard...",
+            "registerFn": "about"
+          }
+        ]
+      }
+    ],
+    "pcb": [
+      {
+        "id": "cgRootPcb",
+        "title": "CircuitGuard 芯盾",
+        "menuItems": [
+          {
+            "id": "cgOpenPcb",
+            "title": "打开审查与修复小窗口",
+            "registerFn": "openPanel"
+          },
+          {
+            "id": "cgClosePcb",
+            "title": "关闭小窗口",
+            "registerFn": "closePanel"
+          }
+        ]
+      }
+    ]
+  }
+}

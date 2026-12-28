@@ -186,6 +186,56 @@ def web(
     uvicorn.run("circuitguard.web.app:app", host=host, port=port, reload=False)
 
 
+@app.command(name="app")
+def mini_app(
+    host: str = typer.Option("127.0.0.1", "--host"),
+    port: int = typer.Option(8765, "--port"),
+    width: int = typer.Option(820, "--width", help="小窗口宽度（像素）"),
+    height: int = typer.Option(680, "--height", help="小窗口高度（像素）"),
+) -> None:
+    """启动本地服务并以无地址栏桌面小窗口弹出 CircuitGuard（可配合嘉立创EDA并排或内嵌使用）。"""
+    import shutil
+    import subprocess
+    import threading
+    import time
+    import urllib.request
+    import webbrowser
+    import uvicorn
+
+    url = f"http://{host}:{port}/?embed=1"
+    health_url = f"http://{host}:{port}/api/health"
+
+    def _open_window() -> None:
+        for _ in range(30):
+            try:
+                with urllib.request.urlopen(health_url, timeout=1.0) as resp:
+                    if resp.status == 200:
+                        break
+            except Exception:
+                time.sleep(0.25)
+
+        candidates = [
+            shutil.which("msedge"),
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            shutil.which("chrome"),
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        ]
+        browser_exe = next((c for c in candidates if c and Path(c).exists()), None)
+        if browser_exe:
+            subprocess.Popen(
+                [browser_exe, f"--app={url}", f"--window-size={width},{height}"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            webbrowser.open(url)
+
+    threading.Thread(target=_open_window, daemon=True).start()
+    console.print(f"[green]启动 CircuitGuard 小窗口模式:[/green] {url}")
+    uvicorn.run("circuitguard.web.app:app", host=host, port=port, reload=False)
+
+
 def _print_summary(summary) -> None:
     console.print(f"[bold]运行状态:[/bold] {' -> '.join(summary.state_trace)}")
     console.print(f"[bold]使用模型:[/bold] {summary.model_used}")

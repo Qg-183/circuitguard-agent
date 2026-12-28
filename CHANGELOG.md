@@ -2,6 +2,13 @@
 
 > 仓库：https://github.com/Qg-183/circuitguard-agent · `#嘉立创EDA AI生态热身赛`
 
+## v0.2.0（2026-12-28）
+
+- **嘉立创 EDA 内嵌小窗口插件（`.eext`）与桌面迷你小窗**：
+  - 新增原生嘉立创 EDA 专业版扩展插件 `extensions/circuitguard-panel.eext`（`extension.json` + `edaEsbuildExportName` 入口 + `eda.sys_IFrame.openIFrame` 可拖拽/折叠浮动窗口 + 自动探测重连壳页面）；
+  - 新增 `circuitguard app` 命令与 `start_mini_window.bat` 一键无地址栏桌面精简小窗启动器；
+  - Web 工作台新增 `?embed=1` 紧凑小窗模式（窄屏自动将侧边栏切换为顶部迷你导航栏）、`/api/health` 极速探测端点与 `CORSMiddleware` 跨域支持。
+
 ## v0.1.0（2026-12-27）
 
 - **工程初始化与环境规范**（`fc9e9a2`）：搭建独立 Python Agent 工程骨架、`.gitignore`、`.env.example`、`models.yaml`、`ACCEPTANCE.md` 与 `README.md`。

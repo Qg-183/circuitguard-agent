@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CircuitGuard 芯盾 · AI 原理图审查与修复</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #050811; color: #f8fafc;
+    font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  #appFrame {
+    width: 100%; height: 100%; border: none; display: none; background: #050811;
+  }
+  #waitBox {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    background:
+      radial-gradient(ellipse 65% 50% at 20% 0%, rgba(16, 185, 129, 0.16), transparent 65%),
+      radial-gradient(ellipse 60% 45% at 85% 15%, rgba(34, 211, 238, 0.14), transparent 60%),
+      #050811;
+  }
+  .card {
+    max-width: 500px; width: 100%; background: rgba(16, 24, 43, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 16px;
+    padding: 26px 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+  }
+  .hdr { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .logo {
+    width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0;
+    background: linear-gradient(135deg, #10b981, #06b6d4, #6366f1);
+    display: grid; place-items: center; font-weight: 900; font-size: 16px; color: #fff;
+  }
+  h2 { margin: 0; font-size: 17px; }
+  .sub { font-size: 12px; color: #34d399; margin-top: 2px; }
+  p { font-size: 13px; color: #94a3b8; line-height: 1.65; margin: 10px 0; }
+  .cmd {
+    background: #020617; border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 9px;
+    padding: 10px 12px; font-family: Consolas, monospace; font-size: 12.5px; color: #67e8f9;
+    margin: 12px 0; word-break: break-all;
+  }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  input {
+    flex: 1; min-width: 180px; background: #020617; color: #f8fafc;
+    border: 1px solid rgba(148,163,184,0.25); border-radius: 9px; padding: 9px 11px; font-size: 12.5px;
+  }
+  button {
+    border: none; border-radius: 9px; padding: 9px 16px; font-size: 13px; font-weight: 700;
+    cursor: pointer; background: linear-gradient(135deg, #10b981, #06b6d4); color: #fff;
+  }
+  .status { font-size: 12px; color: #fbbf24; margin-top: 12px; }
+</style>
+</head>
+<body>
+  <div id="waitBox">
+    <div class="card">
+      <div class="hdr">
+        <div class="logo">CG</div>
+        <div>
+          <h2>CircuitGuard 芯盾 · 内嵌工作台</h2>
+          <div class="sub">正在连接本地 Agent 引擎...</div>
+        </div>
+      </div>
+      <p>尚未检测到本地 CircuitGuard 服务。请先在电脑上双击项目文件夹中的 <b>start_web.bat</b>，或在终端运行：</p>
+      <div class="cmd">circuitguard web --port 8765</div>
+      <p>启动后本窗口将在 2 秒内自动加载，无需打开外部浏览器。</p>
+      <div class="row">
+        <input id="baseUrl" type="text" value="http://127.0.0.1:8765"/>
+        <button onclick="probe(true)">立即重连</button>
+      </div>
+      <div class="status" id="statusText">⏳ 正在探测 http://127.0.0.1:8765/api/health ...</div>
+    </div>
+  </div>
+  <iframe id="appFrame" allow="clipboard-read; clipboard-write"></iframe>
+
+<script>
+  let timer = null;
+  let connected = false;
+
+  async function probe(manual) {
+    if (connected) return;
+    const base = (document.getElementById('baseUrl').value || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+    const st = document.getElementById('statusText');
+    if (manual) st.textContent = '🔄 正在重新连接 ' + base + ' ...';
+    try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 1800);
+      const r = await fetch(base + '/api/health', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(tid);
+      if (r.ok) {
+        connected = true;
+        if (timer) clearInterval(timer);
+        const frame = document.getElementById('appFrame');
+        frame.src = base + '/?embed=1';
+        frame.style.display = 'block';
+        document.getElementById('waitBox').style.display = 'none';
+        return;
+      }
+    } catch (_) {}
+    st.textContent = '⏳ 等待本地服务启动（' + base + '），每 2.5 秒自动重试...';
+  }
+
+  probe(false);
+  timer = setInterval(() => probe(false), 2500);
+</script>
+</body>
+</html>
