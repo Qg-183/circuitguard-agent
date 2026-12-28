@@ -52,12 +52,13 @@ models:
     timeout: 60
 
   kimi-moonshot:
-    vendor: 月之暗面（Kimi）
+    vendor: 月之暗面（Kimi 官方直连）
     protocol: openai
-    model: moonshot-v1-8k
+    model: kimi-k2.7-code-highspeed
     base_url: https://api.moonshot.cn/v1
     api_key_env: KIMI_API_KEY
     timeout: 60
+    temperature: 1.0
 
   zhipu-glm:
     vendor: 智谱 AI（GLM）

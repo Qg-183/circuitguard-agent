@@ -24,6 +24,7 @@ class ModelConfig(BaseModel):
     base_url: str
     api_key_env: str = ""
     timeout: float = 60.0
+    temperature: Optional[float] = None
 
     def resolve_api_key(self) -> str:
         if not self.api_key_env:
@@ -116,15 +117,19 @@ class ModelAdapter:
                 error=f"环境变量 {self.config.api_key_env} 未配置",
             )
 
+        eff_temp = self.config.temperature if self.config.temperature is not None else temperature
         last_err = ""
         for attempt in range(self.max_retries + 1):
             t0 = time.perf_counter()
             try:
                 if self.config.protocol == "anthropic":
-                    resp = self._call_anthropic(api_key, system_prompt, user_prompt, temperature)
+                    resp = self._call_anthropic(api_key, system_prompt, user_prompt, eff_temp)
                 else:
-                    resp = self._call_openai(api_key, system_prompt, user_prompt, temperature)
+                    resp = self._call_openai(api_key, system_prompt, user_prompt, eff_temp)
                 resp.latency_ms = int((time.perf_counter() - t0) * 1000)
+                if not resp.ok and "only 1 is allowed" in resp.error and eff_temp != 1.0:
+                    eff_temp = 1.0
+                    continue
                 if resp.ok:
                     resp.parsed_json = extract_json_payload(resp.content)
                     if resp.parsed_json is not None:

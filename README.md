@@ -74,6 +74,7 @@ pytest tests/ -v
 |---|---|---|---|---|---|---|
 | Built-in RuleEngine | `R01-R16 v0.1.0` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
 | DeepSeek（官方直连） | `deepseek-chat` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
+| 月之暗面（Kimi 官方直连） | `kimi-k2.7-code-highspeed` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
 | SiliconFlow / DeepSeek | `deepseek-ai/DeepSeek-V3` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
 | SiliconFlow / 阿里云 Qwen | `Qwen/Qwen2.5-72B-Instruct` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
 | SiliconFlow / 智谱 GLM | `THUDM/GLM-4-32B-0414` | 7 | **100.0% (13/13)** | **0** | **100.0% (13/13)** | **PASS** |
