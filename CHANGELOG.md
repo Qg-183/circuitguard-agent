@@ -16,4 +16,10 @@
 - **真机全链路闭环集成测试与 E 盘存储收敛**（`5637dc6`、`3ab68a3`、`32a991b`）：新增硅基流动多模型配置；优先复用已登录桌面会话；全部临时文件与快照锁定在同盘；16/16 单元与真机闭环集成测试全部通过。
 - **极致打磨与参赛配套文档**（`897ab0f`）：优化 LLM 语义去重与 Prompt，DeepSeek-V3 / Qwen2.5-72B / GLM-4-32B 实测 100% 检出率、0 误报、100% 修复率；新增 `circuitguard rules` 命令与架构文档、演示脚本、社区试用帖。
 - **真实 `.eprj3` 测试工程与真机生成脚本**（`175485a`）：通过已登录的嘉立创 EDA 桌面客户端自动构建真实 `.eprj3` 缺陷测试工程 `cases/eprj3_real_power/cg-real-power.eprj3`（通过 `lceda-pro format validate` 0 错误校验），接入 Web 下拉菜单并新增端到端审查+事务化修复自动化测试。
-- **7 用例全覆盖（3 真实 `.eprj3` + 4 JSON）与 R02 自动修复**：新增 `eprj3_real_led_cap` 与 `eprj3_real_clean` 两套真实 `.eprj3` 工程及 `MP1584EN.pdf` 手册样例；为 R02 增加安全阻值反算自动修复（`eprj3_real_power` 一键修复 `2 → 0`）；Benchmark 自动发现 `.eprj3` 并在隔离副本上评测，DeepSeek-V3 / Qwen2.5-72B / GLM-4-32B 在全部 7 用例上均达到 **100% 检出率（13/13）、0 误报、100% 修复率（13/13）**。
+- **7 用例全覆盖（3 真实 `.eprj3` + 4 JSON）与 R02 自动修复**（`930d696`）：新增 `eprj3_real_led_cap` 与 `eprj3_real_clean` 两套真实 `.eprj3` 工程及 `MP1584EN.pdf` 手册样例；为 R02 增加安全阻值反算自动修复（`eprj3_real_power` 一键修复 `2 → 0`）；Benchmark 自动发现 `.eprj3` 并在隔离副本上评测，DeepSeek-V3 / Qwen2.5-72B / GLM-4-32B 在全部 7 用例上均达到 **100% 检出率（13/13）、0 误报、100% 修复率（13/13）**。
+- **全面工程化升级与 CI 门禁**：
+  - 实时 `apply_patch.js` 正式支持 `add_component`（拉取立创基础库器件 + 引脚几何定位 + 自动拉线与网络标签 + 双屏障同步）；
+  - `eprj3_parser.py` 补齐水平/垂直导线 T 型节点（T-junction）识别；
+  - 新增 `custom_rules.yaml` 可配置降额系数与规则开关；
+  - Web 工作台新增审查证据展示列与一键导出 CSV 清单（`/api/runs/{id}/findings.csv`）；
+  - 新增 GitHub Actions CI（`.github/workflows/ci.yml`）与 CLI/Web/Benchmark/T 型节点单测，单元测试扩展至 **23 项全绿**，整体代码覆盖率提升至 **80%**。

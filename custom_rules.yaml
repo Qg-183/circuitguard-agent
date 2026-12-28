@@ -1,0 +1,14 @@
+# CircuitGuard 可定制电气安全规则阈值配置
+# 硬件团队可按产品等级（消费级 / 工业级 / 车规级）自定义降额系数与启用规则
+
+thresholds:
+  cap_derating_ceramic: 1.5       # 陶瓷电容耐压降额倍数（车规可改为 2.0）
+  cap_derating_tantalum: 2.0      # 钽电容耐压降额倍数
+  resistor_power_derating: 0.5    # 电阻功率降额上限（50%）
+  feedback_tolerance_pct: 3.0     # DC-DC/LDO 反馈输出电压允许偏差 (%)
+  i2c_pullup_min_ohm: 1000        # I2C 上拉最小阻值 (Ω)
+  i2c_pullup_max_ohm: 20000       # I2C 上拉最大阻值 (Ω)
+  crystal_cl_tolerance_pct: 25.0  # 晶振等效负载电容允许偏差 (%)
+
+# 留空表示启用全部 R01-R16；如需跳过个别规则可填入 disabled_rules，如 ["R10"]
+disabled_rules: []

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from pathlib import Path
+from typing import Any, Optional
+
+import yaml
 
 from circuitguard.graph.model import (
     Component,
@@ -22,11 +25,41 @@ from circuitguard.review.finding import Evidence, Finding, Location, PatchOp, Se
 
 
 class RuleEngine:
-    """Runs 14 deterministic electrical rules against a DesignGraph."""
+    """Runs 16 deterministic electrical rules (R01–R16) against a DesignGraph."""
 
-    def __init__(self, extra_specs: Optional[dict[str, PartSpec]] = None) -> None:
+    DEFAULT_THRESHOLDS: dict[str, float] = {
+        "cap_derating_ceramic": 1.5,
+        "cap_derating_tantalum": 2.0,
+        "resistor_power_derating": 0.5,
+        "feedback_tolerance_pct": 3.0,
+        "i2c_pullup_min_ohm": 1000.0,
+        "i2c_pullup_max_ohm": 20000.0,
+        "crystal_cl_tolerance_pct": 25.0,
+    }
+
+    def __init__(
+        self,
+        extra_specs: Optional[dict[str, PartSpec]] = None,
+        rules_config_path: Optional[str | Path] = None,
+    ) -> None:
         self.extra_specs = extra_specs or {}
         self._counter = 0
+        self.thresholds: dict[str, float] = dict(self.DEFAULT_THRESHOLDS)
+        self.disabled_rules: set[str] = set()
+        self._load_rules_config(rules_config_path)
+
+    def _load_rules_config(self, config_path: Optional[str | Path]) -> None:
+        p = Path(config_path) if config_path else Path("custom_rules.yaml")
+        if not p.exists():
+            return
+        try:
+            data: dict[str, Any] = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            for k, v in (data.get("thresholds") or {}).items():
+                if k in self.thresholds:
+                    self.thresholds[k] = float(v)
+            self.disabled_rules = {str(r).upper() for r in (data.get("disabled_rules") or [])}
+        except Exception:  # noqa: BLE001
+            pass
 
     def _next_id(self, rule_id: str) -> str:
         self._counter += 1
@@ -56,6 +89,8 @@ class RuleEngine:
         findings.extend(self.r14_crystal_load_caps(graph))
         findings.extend(self.r15_ch340_v3_pin(graph))
         findings.extend(self.r16_duplicate_designators(graph))
+        if self.disabled_rules:
+            findings = [f for f in findings if f.rule_id.upper() not in self.disabled_rules]
         return findings
 
     # ---- R01: Capacitor Voltage Derating ----
@@ -85,7 +120,7 @@ class RuleEngine:
             if v_rated is None:
                 continue
             is_tantalum = "TANT" in rating_text.upper() or "钽" in rating_text
-            factor = 2.0 if is_tantalum else 1.5
+            factor = self.thresholds["cap_derating_tantalum"] if is_tantalum else self.thresholds["cap_derating_ceramic"]
             v_req = round(v_applied * factor, 2)
             if v_rated < v_req:
                 # Suggest next standard voltage rating
@@ -141,7 +176,7 @@ class RuleEngine:
                 continue
             power = (dv * dv) / ohms
             rated = parse_package_power(comp.footprint, comp.properties)
-            limit = rated * 0.5
+            limit = rated * self.thresholds["resistor_power_derating"]
             if power > limit:
                 r_min = nearest_standard_value((dv * dv) / limit, E24_BASE)
                 r_str = format_resistance(r_min)
@@ -211,7 +246,7 @@ class RuleEngine:
             _, r2_ohm = r_bot
             v_calc = spec.v_fb * (1.0 + r1_ohm / r2_ohm)
             err_pct = abs(v_calc - v_target) / v_target * 100.0
-            if err_pct > 3.0:
+            if err_pct > self.thresholds["feedback_tolerance_pct"]:
                 r1_ideal = r2_ohm * (v_target / spec.v_fb - 1.0)
                 r1_std = nearest_standard_value(r1_ideal, E96_BASE)
                 r1_str = format_resistance(r1_std)

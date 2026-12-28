@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from circuitguard.bench.runner import run_benchmark
@@ -80,6 +82,37 @@ def api_run_html(run_name: str):
     return FileResponse(p, media_type="text/html")
 
 
+@app.get("/api/runs/{run_name}/findings.csv")
+def api_run_csv(run_name: str):
+    fp = Path("runs") / run_name / "step02_findings.json"
+    if not fp.exists():
+        raise HTTPException(status_code=404, detail="审查结果不存在")
+    findings = json.loads(fp.read_text(encoding="utf-8"))
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["ID", "规则", "严重度", "位号", "引脚", "网络", "问题描述", "证据/计算依据", "修复建议"])
+    for f in findings:
+        loc = f.get("location") or {}
+        ev = f.get("evidence") or {}
+        fix = f.get("fix") or {}
+        writer.writerow([
+            f.get("id", ""),
+            f.get("rule_id", ""),
+            f.get("severity", ""),
+            loc.get("designator", ""),
+            loc.get("pin", ""),
+            loc.get("net", ""),
+            f.get("message", ""),
+            ev.get("calculation") or ev.get("quote") or "",
+            fix.get("summary", "需人工评估") if fix else "需人工评估",
+        ])
+    return PlainTextResponse(
+        content="\ufeff" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{run_name}_findings.csv"'},
+    )
+
+
 @app.post("/api/bench")
 def api_bench() -> dict[str, Any]:
     out = run_benchmark(cases_dir=Path("cases"), output_path=Path("bench/report.md"))
@@ -113,7 +146,9 @@ def api_run(req: RunRequest) -> dict[str, Any]:
                 if v.get("is_power")
             ],
         }
-    payload["html_report_url"] = f"/api/runs/{Path(summary.evidence_dir).name}/report.html"
+    run_folder = Path(summary.evidence_dir).name
+    payload["html_report_url"] = f"/api/runs/{run_folder}/report.html"
+    payload["csv_report_url"] = f"/api/runs/{run_folder}/findings.csv"
     return payload
 
 
@@ -227,7 +262,7 @@ async function runAgent(autoFix) {
     <div class="kpi"><div class="num">${data.findings.length}</div><div class="lbl">检出问题数</div></div>
     <div class="kpi"><div class="num">${data.fix_report ? data.fix_report.after_findings : '-'}</div><div class="lbl">修复后剩余问题</div></div>
   </div>`;
-  html += `<div><b>模式：</b>${data.mode} | <b>模型：</b>${data.model_used} | <a href="${data.html_report_url}" target="_blank">打开独立 HTML 报告</a></div>`;
+  html += `<div><b>模式：</b>${data.mode} | <b>模型：</b>${data.model_used} | <a href="${data.html_report_url}" target="_blank">打开独立 HTML 报告</a> | <a href="${data.csv_report_url}" target="_blank">导出审查清单 CSV</a></div>`;
   if (st.power_rails && st.power_rails.length) {
     html += '<div style="margin-top:8px"><b>电源树电压域：</b>' +
       st.power_rails.map(p => `<span class="pill">${p.name}: ${p.voltage}V (${p.pins} pins)</span>`).join('') + '</div>';
@@ -237,10 +272,11 @@ async function runAgent(autoFix) {
     html += `<div style="margin-top:8px;color:#4ade80"><b>修复复验：</b>问题数 ${fr.before_findings} → ${fr.after_findings} | 回滚: ${fr.rolled_back} ${fr.rollback_reason || ''}</div>`;
   }
   if (data.findings.length) {
-    html += '<table><tr><th>ID</th><th>规则</th><th>严重度</th><th>位置</th><th>问题描述</th><th>自动修复</th></tr>';
+    html += '<table><tr><th>ID</th><th>规则</th><th>严重度</th><th>位置</th><th>问题描述</th><th>证据 / 计算依据</th><th>自动修复</th></tr>';
     for (const f of data.findings) {
       const loc = [f.location.designator, f.location.pin, f.location.net].filter(Boolean).join('/');
-      html += `<tr><td>${f.id}</td><td>${f.rule_id}</td><td><span class="badge ${f.severity}">${f.severity}</span></td><td>${loc}</td><td>${f.message}</td><td>${f.fix ? f.fix.summary : '-'}</td></tr>`;
+      const ev = (f.evidence && (f.evidence.calculation || f.evidence.quote)) || '-';
+      html += `<tr><td>${f.id}</td><td>${f.rule_id}</td><td><span class="badge ${f.severity}">${f.severity}</span></td><td>${loc}</td><td>${f.message}</td><td style="color:#94a3b8;font-size:12px">${ev}</td><td>${f.fix ? f.fix.summary : '-'}</td></tr>`;
     }
     html += '</table>';
   } else {

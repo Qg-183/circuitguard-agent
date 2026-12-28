@@ -199,20 +199,27 @@ def apply_patches_live(
     shutil.copytree(project_dir, backup_proj)
 
     try:
-        for f in fixable:
+        for idx, f in enumerate(fixable, start=1):
             patch = f.fix
             assert patch is not None
-            if patch.action not in {"update_value", "set_no_connect", "add_net_label"}:
+            if patch.action not in {"update_value", "set_no_connect", "add_net_label", "add_component"}:
                 report.outcomes.append(
                     PatchOutcome(
                         finding_id=f.id,
                         action=patch.action,
                         summary=patch.summary,
                         applied=False,
-                        error="实时模式需确认元件库 UUID，已保留为建议修改",
+                        error=f"实时模式暂不支持动作 {patch.action}",
                     )
                 )
                 continue
+
+            payload = dict(patch.payload)
+            if patch.action == "add_component":
+                payload.setdefault("x", 600)
+                payload.setdefault("y", 180 + idx * 80)
+                prefix = "C" if payload.get("type") == "capacitor" else "R"
+                payload.setdefault("designator", f"{prefix}{900 + idx}")
 
             args_obj: dict[str, Any] = {
                 "projectId": graph.project_id,
@@ -220,7 +227,7 @@ def apply_patches_live(
                 "pageName": f.location.page_name,
                 "action": patch.action,
                 "target": patch.target,
-                "payload": patch.payload,
+                "payload": payload,
             }
             resp = bridge.invoke_template(session_id, "apply_patch.js", args_obj=args_obj)
             val = resp.value if isinstance(resp.value, dict) else {}

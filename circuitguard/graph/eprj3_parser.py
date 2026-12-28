@@ -126,10 +126,17 @@ def _parse_esch2_page(esch2_path: Path, sch_name: str, page_name: str) -> tuple[
     def _pt_key(pt: tuple[int, int]) -> tuple[str, int, int]:
         return ("P", pt[0], pt[1])
 
-    # 1. Wire segments
+    # 1. Wire segments (track segments for T-junction detection)
+    wire_segments: list[tuple[int, int, int, int, tuple[str, int, int]]] = []
+    all_points: set[tuple[int, int]] = set()
     for _, lb in page_lines:
-        p1 = _pt_key((int(round(float(lb.get("startX") or 0))), int(round(float(lb.get("startY") or 0)))))
-        p2 = _pt_key((int(round(float(lb.get("endX") or 0))), int(round(float(lb.get("endY") or 0)))))
+        x1, y1 = int(round(float(lb.get("startX") or 0))), int(round(float(lb.get("startY") or 0)))
+        x2, y2 = int(round(float(lb.get("endX") or 0))), int(round(float(lb.get("endY") or 0)))
+        p1 = _pt_key((x1, y1))
+        p2 = _pt_key((x2, y2))
+        all_points.add((x1, y1))
+        all_points.add((x2, y2))
+        wire_segments.append((x1, y1, x2, y2, p1))
         wg = lb.get("lineGroup")
         uf.union(p1, p2)
         if wg:
@@ -139,6 +146,19 @@ def _parse_esch2_page(esch2_path: Path, sch_name: str, page_name: str) -> tuple[
             w_name = w_attrs.get("NET") or w_attrs.get("Name") or w_attrs.get("Net")
             if w_name:
                 group_names.setdefault(wg_key, set()).add(str(w_name))
+
+    # 1b. T-junction detection: union any point lying on a horizontal/vertical wire segment
+    for x1, y1, x2, y2, seg_node in wire_segments:
+        if x1 == x2:
+            ylo, yhi = (y1, y2) if y1 <= y2 else (y2, y1)
+            for px, py in all_points:
+                if px == x1 and ylo < py < yhi:
+                    uf.union(seg_node, _pt_key((px, py)))
+        elif y1 == y2:
+            xlo, xhi = (x1, x2) if x1 <= x2 else (x2, x1)
+            for px, py in all_points:
+                if py == y1 and xlo < px < xhi:
+                    uf.union(seg_node, _pt_key((px, py)))
 
     # 2. Separate real components vs net flags vs drawing frames
     real_comps: list[tuple[Component, list[tuple[Pin, tuple[str, int, int]]]]] = []
