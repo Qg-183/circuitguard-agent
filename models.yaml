@@ -61,9 +61,9 @@ models:
     temperature: 1.0
 
   zhipu-glm:
-    vendor: 智谱 AI（GLM）
+    vendor: 智谱 AI（GLM 官方直连）
     protocol: openai
-    model: glm-4-plus
+    model: glm-4-flash-250414
     base_url: https://open.bigmodel.cn/api/paas/v4
     api_key_env: ZHIPU_API_KEY
     timeout: 60
