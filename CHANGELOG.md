@@ -23,3 +23,4 @@
   - 新增 `custom_rules.yaml` 可配置降额系数与规则开关；
   - Web 工作台新增审查证据展示列与一键导出 CSV 清单（`/api/runs/{id}/findings.csv`）；
   - 新增 GitHub Actions CI（`.github/workflows/ci.yml`）与 CLI/Web/Benchmark/T 型节点单测，单元测试扩展至 **23 项全绿**，整体代码覆盖率提升至 **80%**。
+- **DeepSeek 官方直连实测通过**：新增 `DeepSeek（官方直连 / deepseek-chat）` 在全部 7 套工程（含 3 套真实 `.eprj3`）的实测记录：**100.0% (13/13) 检出率、0 误报、100.0% (13/13) 修复率、总耗时 34.9s、PASS**。

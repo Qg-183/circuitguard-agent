@@ -2,11 +2,12 @@
 
 - **作品版本**: `v0.1.0`
 - **测试集目录**: `cases`（共 7 个用例：含 3 个真实 `.eprj3` 工程；5 个缺陷注入工程 + 2 个零缺陷对照工程）
-- **复现命令**: `circuitguard bench --cases ./cases --models siliconflow-deepseek,siliconflow-qwen,siliconflow-glm`
+- **复现命令**: `circuitguard bench --cases ./cases --models deepseek-chat,siliconflow-deepseek,siliconflow-qwen,siliconflow-glm`
 
 | 厂商 | 模型名称及版本 | 用例数 | 预设缺陷检出率 | 对照工程误报数 | 自动修复成功率 | 总耗时 (ms) | 验证状态 |
 |---|---|---|---|---|---|---|---|
-| Built-in RuleEngine | `R01-R16 v0.1.0` | 7 | 100.0% (13/13) | 0 | 100.0% (13/13) | 108100 | **PASS** |
+| Built-in RuleEngine | `R01-R16 v0.1.0` | 7 | 100.0% (13/13) | 0 | 100.0% (13/13) | 16441 | **PASS** |
+| DeepSeek（官方直连） | `deepseek-chat` | 7 | 100.0% (13/13) | 0 | 100.0% (13/13) | 34895 | **PASS** |
 | SiliconFlow / DeepSeek | `deepseek-ai/DeepSeek-V3` | 7 | 100.0% (13/13) | 0 | 100.0% (13/13) | 108925 | **PASS** |
 | SiliconFlow / 阿里云 Qwen | `Qwen/Qwen2.5-72B-Instruct` | 7 | 100.0% (13/13) | 0 | 100.0% (13/13) | 73868 | **PASS** |
 | SiliconFlow / 智谱 GLM | `THUDM/GLM-4-32B-0414` | 7 | 100.0% (13/13) | 0 | 100.0% (13/13) | 78848 | **PASS** |
