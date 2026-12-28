@@ -37,3 +37,7 @@
   - **技术**：规则引擎扩充至 **20 条（新增 R17 UART 交叉检测、R18 稳压器输出储能电容、R19 单引脚命名信号网、R20 0Ω 电源轨短路）**；新增轻量级 stdio MCP Server（`circuitguard mcp`），可被任意外部 AI Agent 作为标准工具调用；
   - **体验**：Web 工作台新增多模型下拉切换（`/api/models` 实时标出已配置厂商）、严重度一键筛选按钮及**修复前 vs 修复后双 SVG 拓扑对比图**；
   - 单元测试扩展至 **31 项全绿**（+ 1 项真机闭环集成测试 = **32 项**），核心模块覆盖率 82%–97%。
+- **旗舰版 Web 工作台视觉升级 & `start_web.bat` 修复**：
+  - 修复 Windows `cmd.exe` 执行 LF+UTF-8 批处理导致的乱码报错（重写为严格 ASCII + CRLF 的 `start_web.bat`）；
+  - 新增 SVG 盾牌图标 `/favicon.ico`（消除 404）与 `/api/rules` 接口；
+  - 将前端拆分为独立 `circuitguard/web/static/index.html`，全面升级为**深色毛玻璃 + PCB 网格背景 + 顶部吸顶状态栏 + 4 标签页（原理图审查修复 / 20 条安全规则 / 多模型 Benchmark / 历史运行证据）+ 修复前后左右并排 SVG 拓扑对比**。

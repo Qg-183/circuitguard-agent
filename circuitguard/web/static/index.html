@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CircuitGuard 芯盾 · 原理图审查与修复 AI Agent</title>
+<link rel="icon" href="/favicon.ico" type="image/svg+xml"/>
+<style>
+  :root {
+    --bg: #070b14;
+    --bg-card: rgba(15, 23, 42, 0.78);
+    --bg-elev: rgba(30, 41, 59, 0.65);
+    --border: rgba(148, 163, 184, 0.16);
+    --border-bright: rgba(56, 189, 248, 0.45);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --indigo: #818cf8;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --orange: #f97316;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.12), transparent 36%),
+      radial-gradient(circle at 88% 12%, rgba(99, 102, 241, 0.12), transparent 38%),
+      linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(7, 11, 20, 0.82);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    display: grid; place-items: center;
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+    font-weight: 800; font-size: 18px; color: #fff;
+  }
+  .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+  .brand .tag { font-size: 12px; color: var(--muted); }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 999px; font-size: 12px;
+    background: var(--bg-elev); border: 1px solid var(--border);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 24px 48px; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab {
+    padding: 9px 18px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-card); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600;
+    transition: all 0.18s ease;
+  }
+  .tab:hover { color: var(--text); border-color: var(--border-bright); }
+  .tab.active {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(99, 102, 241, 0.22));
+    border-color: var(--border-bright); color: #fff;
+    box-shadow: 0 4px 18px rgba(14, 165, 233, 0.18);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--cyan); margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+
+  .controls { display: grid; grid-template-columns: 230px 1fr 240px; gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 960px) { .controls { grid-template-columns: 1fr; } }
+  input[type=text], select {
+    width: 100%; background: rgba(2, 6, 23, 0.85); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; font-size: 13px;
+    outline: none; transition: border-color 0.15s;
+  }
+  input[type=text]:focus, select:focus { border-color: var(--cyan); }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  .btn-group { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+
+  button {
+    border: none; border-radius: 9px; padding: 10px 18px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.16s ease; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; box-shadow: 0 4px 16px rgba(2, 132, 199, 0.3); }
+  .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-success { background: linear-gradient(135deg, #16a34a, #059669); color: #fff; box-shadow: 0 4px 16px rgba(22, 163, 74, 0.3); }
+  .btn-success:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-ghost { background: var(--bg-elev); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--border-bright); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 7px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 780px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.65), rgba(15, 23, 42, 0.75));
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+  }
+  .kpi .lbl { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .kpi .num { font-size: 26px; font-weight: 800; color: var(--cyan); line-height: 1.1; }
+  .kpi.good .num { color: var(--green); }
+  .kpi.warn .num { color: var(--amber); }
+  .kpi.bad .num { color: var(--red); }
+
+  .meta-bar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-radius: 10px; background: rgba(2, 6, 23, 0.55); border: 1px solid var(--border);
+    font-size: 12px; color: var(--muted); margin-bottom: 14px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(30, 41, 59, 0.8); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 11px; font-size: 12px; color: var(--text); text-decoration: none;
+  }
+  .pill:hover { border-color: var(--cyan); }
+  .rails { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+
+  .svg-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 14px 0; }
+  .svg-grid.dual { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 1000px) { .svg-grid.dual { grid-template-columns: 1fr; } }
+  .svg-box { background: rgba(2, 6, 23, 0.6); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .svg-box h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 10px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; background: rgba(2, 6, 23, 0.45); }
+  tr:hover td { background: rgba(56, 189, 248, 0.04); }
+  .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; }
+  .致命 { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+  .错误 { background: rgba(249, 115, 22, 0.22); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.4); }
+  .警告 { background: rgba(245, 158, 11, 0.22); color: #fde047; border: 1px solid rgba(245, 158, 11, 0.4); }
+  .建议 { background: rgba(56, 189, 248, 0.2); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.35); }
+  .fix-banner {
+    padding: 12px 16px; border-radius: 10px; margin-bottom: 14px; font-size: 13px;
+    background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.35); color: #86efac;
+  }
+  .fix-banner.rollback { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+  .spinner {
+    width: 16px; height: 16px; border: 2px solid rgba(56, 189, 248, 0.25);
+    border-top-color: var(--cyan); border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  pre {
+    background: rgba(2, 6, 23, 0.8); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; overflow: auto; font-size: 12px; line-height: 1.55; color: #cbd5e1;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">CG</div>
+    <div>
+      <h1>CircuitGuard 芯盾 · 原理图审查与修复 Agent</h1>
+      <div class="tag">嘉立创EDA AI生态热身赛 · 20 条电气规则 · 多模型双核 · 事务级原地修复</div>
+    </div>
+  </div>
+  <div class="status-pill" id="doctorBox">
+    <span class="dot"></span><span>正在检测本地嘉立创EDA CLI...</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="tabs">
+    <button class="tab active" onclick="switchTab('workbench', this)">原理图审查与修复</button>
+    <button class="tab" onclick="switchTab('rules', this)">20 条安全规则 (R01–R20)</button>
+    <button class="tab" onclick="switchTab('bench', this)">多模型横向评测</button>
+    <button class="tab" onclick="switchTab('history', this)">历史运行与证据</button>
+  </nav>
+
+  <!-- TAB 1: WORKBENCH -->
+  <section id="tab-workbench" class="panel active">
+    <div class="card">
+      <div class="card-title"><span>选择工程与审查配置</span><span style="font-size:12px;color:var(--muted)">支持真实 .eprj3 工程与离线 JSON 用例</span></div>
+      <div class="controls">
+        <select id="caseSelect" onchange="document.getElementById('targetInput').value=this.value">
+          <option value="">选择内置测试工程...</option>
+        </select>
+        <input id="targetInput" type="text" placeholder="输入本地 .eprj3 工程路径或 schematic.json 路径"/>
+        <select id="modelSelect" title="选择大模型厂商"><option value="">默认大模型配置</option></select>
+      </div>
+      <div class="actions">
+        <label class="toggle">
+          <input type="checkbox" id="llmCheck"/> 启用 LLM 跨器件语义审查（关闭则仅运行 R01–R20 毫秒级确定性引擎）
+        </label>
+        <div class="btn-group">
+          <button class="btn-primary" onclick="runAgent(false)">仅审查（只读）</button>
+          <button class="btn-success" onclick="runAgent(true)">审查 + 一键修复并复验</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="resultBox">
+      <div style="text-align:center;padding:32px 12px;color:var(--muted)">
+        请选择上方内置工程（包含 <b>3 套真实嘉立创 .eprj3 工程</b> + 4 套电路样例），点击 <b>「仅审查」</b> 或 <b>「一键修复并复验」</b> 开始体验。
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: RULES -->
+  <section id="tab-rules" class="panel">
+    <div class="card">
+      <div class="card-title"><span>内置确定性电气安全规则目录（R01–R20）</span><span style="font-size:12px;color:var(--muted)">阈值可在 custom_rules.yaml 自定义</span></div>
+      <div id="rulesBox">正在加载规则目录...</div>
+    </div>
+  </section>
+
+  <!-- TAB 3: BENCHMARK -->
+  <section id="tab-bench" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>多模型横向基准评测（Benchmark）</span>
+        <button class="btn-primary btn-sm" onclick="runBench()">立即并发重跑 Benchmark</button>
+      </div>
+      <div id="benchBox" style="color:var(--muted);font-size:13px">点击右上角按钮，即可用同一版本代码和全部 7 套工程并发实测已配置的大模型厂商。</div>
+    </div>
+  </section>
+
+  <!-- TAB 4: HISTORY -->
+  <section id="tab-history" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>历史运行记录与独立 HTML / CSV 证据</span>
+        <button class="btn-ghost btn-sm" onclick="refreshHistory()">刷新列表</button>
+      </div>
+      <div id="historyBox" style="color:var(--muted);font-size:13px">加载中...</div>
+    </div>
+  </section>
+</main>
+
+<script>
+function switchTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function refreshHistory() {
+  const runs = await (await fetch('/api/runs')).json();
+  const hbox = document.getElementById('historyBox');
+  if (!runs.length) { hbox.innerHTML = '暂无历史运行记录。'; return; }
+  hbox.innerHTML = '<table><tr><th>运行 ID</th><th>独立可视化报告</th><th>导出清单</th></tr>' +
+    runs.map(r => `<tr><td><code>${r.id}</code></td><td><a class="pill" href="${r.html_url}" target="_blank">打开 report.html</a></td><td><a class="pill" href="/api/runs/${r.id}/findings.csv" target="_blank">下载 CSV</a></td></tr>`).join('') +
+    '</table>';
+}
+
+async function loadRules() {
+  const rules = await (await fetch('/api/rules')).json();
+  document.getElementById('rulesBox').innerHTML =
+    '<table><tr><th>编号</th><th>严重度</th><th>规则名称</th><th>确定性算法与自动修复逻辑</th></tr>' +
+    rules.map(r => `<tr><td><b style="color:var(--cyan)">${r.id}</b></td><td><span class="badge ${r.severity.split('/')[0]}">${r.severity}</span></td><td><b>${r.name}</b></td><td style="color:var(--muted)">${r.desc}</td></tr>`).join('') +
+    '</table>';
+}
+
+async function init() {
+  try {
+    const doc = await (await fetch('/api/doctor')).json();
+    const dbox = document.getElementById('doctorBox');
+    if (doc.ok && doc.doctor?.connected) {
+      dbox.innerHTML = `<span class="dot ok"></span><span><b>JLCEDA Pro v${doc.version}</b> 已连通 (${doc.mode?.mode || 'HALF_OFFLINE'})</span>`;
+    } else if (doc.ok) {
+      dbox.innerHTML = `<span class="dot"></span><span><b>CLI v${doc.version}</b> 就绪 · 原生 .eprj3 离线模式</span>`;
+    } else {
+      dbox.innerHTML = `<span class="dot"></span><span>原生 .eprj3 离线模式</span>`;
+    }
+  } catch (e) {}
+
+  const cases = await (await fetch('/api/cases')).json();
+  const sel = document.getElementById('caseSelect');
+  cases.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.path; opt.textContent = c.name; sel.appendChild(opt);
+  });
+  if (cases.length) { sel.value = cases[0].path; document.getElementById('targetInput').value = cases[0].path; }
+
+  const mdata = await (await fetch('/api/models')).json();
+  const msel = document.getElementById('modelSelect');
+  (mdata.models || []).forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.key;
+    opt.textContent = `${m.configured ? '● ' : '○ '}${m.vendor} · ${m.model}`;
+    msel.appendChild(opt);
+  });
+
+  loadRules();
+  refreshHistory();
+}
+
+async function runBench() {
+  const bbox = document.getElementById('benchBox');
+  bbox.innerHTML = '<span class="spinner"></span> 正在并发执行多模型 Benchmark 评测（请稍候）...';
+  const res = await (await fetch('/api/bench', { method: 'POST' })).json();
+  bbox.innerHTML = `<div style="margin-bottom:8px;color:#4ade80"><b>评测完成</b> · 已保存至 <code>${res.path}</code></div><pre>${res.markdown}</pre>`;
+  refreshHistory();
+}
+
+async function runAgent(autoFix) {
+  const target = document.getElementById('targetInput').value.trim();
+  const enableLlm = document.getElementById('llmCheck').checked;
+  const model = document.getElementById('modelSelect').value || null;
+  const rbox = document.getElementById('resultBox');
+  rbox.innerHTML = '<div style="padding:24px;text-align:center"><span class="spinner"></span> &nbsp;正在执行双核审查与验证，请稍候...</div>';
+  const res = await fetch('/api/run', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ target, auto_fix: autoFix, enable_llm: enableLlm, model })
+  });
+  const data = await res.json();
+  if (!res.ok) { rbox.innerHTML = `<div class="fix-banner rollback">运行失败: ${JSON.stringify(data)}</div>`; return; }
+
+  const st = data.stats || {};
+  const afterCnt = data.fix_report ? data.fix_report.after_findings : null;
+  let html = `<div class="kpis">
+    <div class="kpi"><div class="lbl">提取器件数</div><div class="num">${st.components ?? '-'}</div></div>
+    <div class="kpi"><div class="lbl">重建网络数</div><div class="num">${st.nets ?? '-'}</div></div>
+    <div class="kpi ${data.findings.length ? 'bad' : 'good'}"><div class="lbl">检出问题数</div><div class="num">${data.findings.length}</div></div>
+    <div class="kpi ${afterCnt === 0 ? 'good' : (afterCnt > 0 ? 'warn' : '')}"><div class="lbl">修复后剩余问题</div><div class="num">${afterCnt !== null ? afterCnt : '-'}</div></div>
+  </div>`;
+
+  html += `<div class="meta-bar">
+    <div><b>运行模式：</b>${data.mode} &nbsp;|&nbsp; <b>模型：</b>${data.model_used} &nbsp;|&nbsp; <b>轨迹：</b>${data.state_trace.join(' → ')}</div>
+    <div style="display:flex;gap:8px">
+      <a class="pill" href="${data.html_report_url}" target="_blank">独立 HTML 报告</a>
+      <a class="pill" href="${data.csv_report_url}" target="_blank">导出 CSV 清单</a>
+    </div>
+  </div>`;
+
+  if (st.power_rails && st.power_rails.length) {
+    html += '<div class="rails">' +
+      st.power_rails.map(p => `<span class="pill">⚡ <b>${p.name}</b> ${p.voltage}V · ${p.pins} pins</span>`).join('') +
+      '</div>';
+  }
+
+  if (data.fix_report) {
+    const fr = data.fix_report;
+    html += `<div class="fix-banner ${fr.rolled_back ? 'rollback' : ''}">
+      <b>事务化修复与二次复验：</b>问题数 <b>${fr.before_findings} → ${fr.after_findings}</b> &nbsp;|&nbsp;
+      状态：<b>${fr.rolled_back ? '已自动回滚 (' + fr.rollback_reason + ')' : '校验通过，已安全落盘'}</b>
+    </div>`;
+  }
+
+  if (data.topology_svg || data.after_topology_svg) {
+    const dual = data.topology_svg && data.after_topology_svg;
+    html += `<div class="svg-grid ${dual ? 'dual' : ''}">`;
+    if (data.topology_svg) {
+      html += `<div class="svg-box"><h4>修复前 · 电路拓扑与故障定位图</h4>${data.topology_svg}</div>`;
+    }
+    if (data.after_topology_svg) {
+      html += `<div class="svg-box"><h4 style="color:#4ade80">修复后 · 二次复验拓扑图</h4>${data.after_topology_svg}</div>`;
+    }
+    html += '</div>';
+  }
+
+  if (data.findings.length) {
+    html += `<div style="display:flex;gap:8px;align-items:center;margin:14px 0 10px;flex-wrap:wrap">
+      <span style="font-size:13px;font-weight:600">严重度筛选：</span>
+      <button class="btn-ghost btn-sm" onclick="filterSev('ALL')">全部 (${data.findings.length})</button>
+      <button class="btn-ghost btn-sm" onclick="filterSev('致命')">致命</button>
+      <button class="btn-ghost btn-sm" onclick="filterSev('错误')">错误</button>
+      <button class="btn-ghost btn-sm" onclick="filterSev('警告')">警告</button>
+    </div>`;
+    html += '<table id="findTable"><tr><th>ID</th><th>规则</th><th>严重度</th><th>定位</th><th>问题描述</th><th>证据 / 计算依据</th><th>自动修复方案</th></tr>';
+    for (const f of data.findings) {
+      const loc = [f.location.designator, f.location.pin, f.location.net].filter(Boolean).join(' / ');
+      const ev = (f.evidence && (f.evidence.calculation || f.evidence.quote)) || '-';
+      html += `<tr data-sev="${f.severity}"><td><code>${f.id}</code></td><td><b>${f.rule_id}</b></td><td><span class="badge ${f.severity}">${f.severity}</span></td><td><code>${loc}</code></td><td>${f.message}</td><td style="color:var(--muted);font-size:12px">${ev}</td><td style="color:#86efac">${f.fix ? f.fix.summary : '<span style="color:var(--muted)">需人工评估</span>'}</td></tr>`;
+    }
+    html += '</table>';
+  } else {
+    html += '<div class="fix-banner">未发现任何电气安全问题（零误报）！</div>';
+  }
+
+  rbox.innerHTML = html;
+  refreshHistory();
+}
+
+function filterSev(sev) {
+  document.querySelectorAll('#findTable tr[data-sev]').forEach(tr => {
+    tr.style.display = (sev === 'ALL' || tr.dataset.sev === sev) ? '' : 'none';
+  });
+}
+
+init();
+</script>
+</body>
+</html>
