@@ -532,25 +532,25 @@ init().then(() => {
   if (new URLSearchParams(location.search).get('demo') === '1') {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     (async () => {
-      await sleep(1500);
+      await sleep(1200);
       const sel = document.getElementById('caseSelect');
-      const pOpt = Array.from(sel.options).find(o => o.text.includes('eprj3_real_power'));
+      const pOpt = Array.from(sel.options).find(o => o.text.includes('case1_power_buck_charger'));
       if (pOpt) { sel.value = pOpt.value; document.getElementById('targetInput').value = pOpt.value; }
       await runAgent(false);
-      await sleep(4500);
+      await sleep(5000);
       await runAgent(true);
-      await sleep(5500);
+      await sleep(6000);
       const tabs = document.querySelectorAll('.tab');
       switchTab('whatif', tabs[1]);
       const cOpt = Array.from(sel.options).find(o => o.text.includes('eprj3_real_clean'));
       if (cOpt) { document.getElementById('targetInput').value = cOpt.value; }
-      await sleep(1200);
+      await sleep(1000);
       await runWhatIf();
-      await sleep(4500);
+      await sleep(5500);
       switchTab('rules', tabs[2]);
-      await sleep(3500);
+      await sleep(4000);
       switchTab('history', tabs[4]);
-      await sleep(2500);
+      await sleep(3000);
     })();
   }
 });
