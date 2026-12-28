@@ -239,7 +239,7 @@ class CircuitGuardOrchestrator:
         rp.write_text("\n".join(lines) + "\n", encoding="utf-8")
         summary.report_path = str(rp)
 
-        # Also export standalone visual HTML report with embedded SVG topology
+        # Also export standalone pure black-and-white print-ready HTML report
         svg_html = ""
         g_file = ev_dir / "step01_design_graph.json"
         if g_file.exists():
@@ -254,17 +254,20 @@ class CircuitGuardOrchestrator:
             ev = f.evidence.calculation or f.evidence.quote
             fix_txt = f.fix.summary if f.fix else "需人工评估"
             rows_html += (
-                f"<tr><td>{f.id}</td><td>{f.rule_id}</td><td><span class='b {f.severity.value}'>"
+                f"<tr><td>{f.id}</td><td>{f.rule_id}</td><td><span class='b'>"
                 f"{f.severity.value}</span></td><td>{loc}</td><td>{f.message}</td>"
                 f"<td>{ev}</td><td>{fix_txt}</td></tr>"
             )
         html = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/>
 <title>CircuitGuard Report - {summary.run_id}</title>
-<style>body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:24px;max-width:1180px;margin:0 auto}}
-h2{{color:#38bdf8;font-size:16px;margin-top:20px}}
+<style>body{{font-family:"SimSun","Microsoft YaHei",system-ui,sans-serif;background:#ffffff;color:#000000;padding:28px;max-width:1100px;margin:0 auto;line-height:1.6}}
+h1{{font-size:22px;border-bottom:2px solid #000;padding-bottom:8px;margin-top:0}}
+h2{{font-size:16px;border-left:4px solid #000;padding-left:8px;margin-top:22px}}
 table{{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}}
-th,td{{border:1px solid #334155;padding:8px;text-align:left}}th{{background:#1e293b;color:#38bdf8}}
-.b{{padding:2px 8px;border-radius:999px;font-weight:600}}.致命{{background:#991b1b}}.错误{{background:#9a3412}}.警告{{background:#854d0e}}.建议{{background:#1e40af}}</style>
+th,td{{border:1px solid #000000;padding:8px;text-align:left;vertical-align:top}}
+th{{background:#000000;color:#ffffff;font-weight:700}}
+.b{{display:inline-block;padding:1px 6px;border:1px solid #000000;font-weight:700;font-size:12px}}
+svg{{filter:grayscale(100%) contrast(140%) invert(100%)}}</style>
 </head><body><h1>CircuitGuard 审查报告 ({summary.run_id})</h1>
 <p><b>工程:</b> {summary.project} | <b>模式:</b> {summary.mode} | <b>模型:</b> {summary.model_used} | <b>状态:</b> {' → '.join(summary.state_trace)}</p>
 {svg_html}
