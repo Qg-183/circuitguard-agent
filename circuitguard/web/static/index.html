@@ -1021,18 +1021,43 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 }
 
 init().then(() => {
-  if (new URLSearchParams(location.search).get('demo') === '1') {
+  const demoMode = new URLSearchParams(location.search).get('demo');
+  if (demoMode === '1' || demoMode === '2') {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const navs = document.querySelectorAll('.nav-item');
     (async () => {
-      await sleep(1000);
-      quickDemo('eprj3_real_power', false);
-      await sleep(4500);
-      quickDemo('case1_power_buck_charger', true);
-      await sleep(5500);
-      quickWhatIf();
-      await sleep(4500);
-      switchTab('rules', document.querySelectorAll('.nav-item')[2]);
       await sleep(3000);
+      // 1. Real .eprj3 power board audit (19ms + LCSC badges)
+      quickDemo('eprj3_real_power', false);
+      await sleep(8000);
+      // 2. Buck + charger board one-click auto-fix (3 -> 0 + dual SVG diff)
+      quickDemo('case1_power_buck_charger', true);
+      await sleep(9500);
+      // 3. Condition change: What-If 5V -> 24V stress propagation
+      quickWhatIf();
+      await sleep(8500);
+      // 4. AI Hardware Copilot live DeepSeek Q&A grounded in real .eprj3
+      const sel = document.getElementById('caseSelect');
+      const powOpt = Array.from(sel.options).find(o => o.text.includes('eprj3_real_power'));
+      if (powOpt) { sel.value = powOpt.value; document.getElementById('targetInput').value = powOpt.value; }
+      switchTab('chat', navs[1]);
+      await sleep(1200);
+      askPreset('请用3句话说明 C1 和 R1 为什么会烧，并给出立创基础库替料料号。');
+      await sleep(11000);
+      // 5. Error handling demo: invalid path triggers graceful Toast (no crash)
+      switchTab('workbench', navs[0]);
+      await sleep(800);
+      const prevVal = document.getElementById('targetInput').value;
+      document.getElementById('targetInput').value = 'E:/not_exist_demo.json';
+      await openInEda();
+      await sleep(3500);
+      document.getElementById('targetInput').value = prevVal;
+      // 6. Multi-model benchmark scoreboard (4 official direct vendors 100% PASS)
+      switchTab('bench', navs[4]);
+      await sleep(6500);
+      // 7. 21 deterministic electrical safety rules (R01-R21)
+      switchTab('rules', navs[3]);
+      await sleep(5500);
     })();
   }
 });
