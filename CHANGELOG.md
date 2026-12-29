@@ -10,8 +10,9 @@
 - **AI 硬件副驾驶多轮对话（`/api/chat`）与立创基础库替料 BOM**：
   - 新增 `POST /api/chat` 与工作台「💬 AI 硬件副驾驶」Tab，自动注入当前电路器件、电源树与规则结论上下文，支持多模型问答与零依赖离线降级；
   - 新增 `circuitguard/knowledge/lcsc_catalog.py`，为缺陷自动匹配立创商城 SMT 基础库料号（LCSC ID）与直达链接，并在 `findings.csv` 中自动生成《打板前整改替料 BOM》；
-- **Web Studio 性能与演示体验升级**：
-  - 新增 `?embed=1` 紧凑小窗模式、`/api/health` 极速探测、`CORSMiddleware`、首屏并行提速 100x、内置演示样例自动沙箱保护、`GET /api/bench/latest` 成绩单自动渲染、What-If 一键预设与深色 Toast 提示；单元测试扩展至 **43 项全绿**。
+- **Web Studio 专属 3D 图形化按钮与视觉升级**：
+  - 定制 5 枚暗黑镀金微电路风格 3D 玻璃质感图标（`brand_shield.png`、`btn_audit.png`、`btn_fix.png`、`btn_whatif.png`、`btn_copilot.png`），全面替换纯文字按钮为图文分离的高级图形化动作按键与极细发光 SVG 工具栏图标，并同步升级 `.eext` 插件 3D 盾牌 Logo；
+  - 新增 `?embed=1` 紧凑小窗模式、`/api/health` 极速探测、`CORSMiddleware`、首屏并行提速 100x、内置演示样例自动沙箱保护、`GET /api/bench/latest` 成绩单自动渲染、What-If 一键预设与深色 Toast 提示；单元测试扩展至 **44 项全绿**。
 
 ## v0.1.0（2026-12-27）
 

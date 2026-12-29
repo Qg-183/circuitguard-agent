@@ -51,12 +51,12 @@
   }
   .brand { display: flex; align-items: center; gap: 12px; padding: 4px 6px 18px; border-bottom: 1px solid var(--border); }
   .brand-icon {
-    width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
-    background: linear-gradient(135deg, #10b981 0%, #06b6d4 52%, #6366f1 100%);
-    display: grid; place-items: center;
-    box-shadow: 0 0 26px rgba(16, 185, 129, 0.35), inset 0 1px 1px rgba(255,255,255,0.35);
-    font-weight: 900; font-size: 17px; color: #fff; letter-spacing: 0.5px;
+    width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0; overflow: hidden;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.32), 0 0 10px rgba(245, 158, 11, 0.2);
+    background: #070d1d; display: grid; place-items: center;
   }
+  .brand-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.2px; }
   .brand-sub { font-size: 11px; color: var(--emerald); margin-top: 2px; font-weight: 600; }
 
@@ -153,6 +153,48 @@
   .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
   .btn-ghost:hover { border-color: var(--cyan); }
   .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 8px; }
+
+  /* ---- Bespoke 3D Graphic Image Action Buttons ---- */
+  .img-btn-dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+  @media (max-width: 720px) { .img-btn-dock { grid-template-columns: repeat(2, 1fr); } }
+  .img-btn {
+    position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 12px;
+    border-radius: 14px; background: linear-gradient(145deg, rgba(16,24,43,0.92), rgba(7,13,29,0.96));
+    border: 1px solid rgba(148,163,184,0.2); color: #f8fafc; cursor: pointer; text-align: left;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    overflow: hidden;
+  }
+  .img-btn:hover { transform: translateY(-2px); }
+  .img-btn.cyan { border-color: rgba(34,211,238,0.38); }
+  .img-btn.cyan:hover { border-color: #22d3ee; box-shadow: 0 10px 26px rgba(6,182,212,0.26); }
+  .img-btn.emerald { border-color: rgba(16,185,129,0.42); }
+  .img-btn.emerald:hover { border-color: #10b981; box-shadow: 0 10px 26px rgba(16,185,129,0.3); }
+  .img-btn.gold { border-color: rgba(245,158,11,0.42); }
+  .img-btn.gold:hover { border-color: #f59e0b; box-shadow: 0 10px 26px rgba(245,158,11,0.28); }
+  .img-btn.violet { border-color: rgba(167,139,250,0.42); }
+  .img-btn.violet:hover { border-color: #a78bfa; box-shadow: 0 10px 26px rgba(167,139,250,0.28); }
+  .img-btn-thumb {
+    width: 46px; height: 46px; border-radius: 11px; flex-shrink: 0; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.16); background: #070d1d;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .img-btn-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.22s ease; }
+  .img-btn:hover .img-btn-thumb img { transform: scale(1.09); }
+  .img-btn-title { font-size: 13.5px; font-weight: 800; line-height: 1.25; }
+  .img-btn-sub { font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+
+  .icon-tool-btn {
+    width: 36px; height: 36px; padding: 0; border-radius: 10px;
+    display: inline-grid; place-items: center;
+    background: rgba(16, 24, 43, 0.85); border: 1px solid rgba(148,163,184,0.22); color: #cbd5e1;
+  }
+  .icon-tool-btn:hover { border-color: var(--cyan); color: #fff; background: rgba(34,211,238,0.14); transform: translateY(-1px); }
+  .icon-tool-btn.gold { border-color: rgba(245,158,11,0.5); color: #fcd34d; background: rgba(245,158,11,0.14); }
+  .icon-tool-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-ico { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .nav-left { display: inline-flex; align-items: center; gap: 9px; }
+  .hcard-ico { width: 48px; height: 48px; border-radius: 12px; overflow: hidden; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
+  .hcard-ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
   /* ---- Hero Empty State ---- */
   .hero {
@@ -302,7 +344,7 @@
 
 <aside class="sidebar">
   <div class="brand">
-    <div class="brand-icon">CG</div>
+    <div class="brand-icon"><img src="/static/assets/brand_shield.png" alt="CircuitGuard"/></div>
     <div>
       <div class="brand-title">CircuitGuard 芯盾</div>
       <div class="brand-sub">AI Hardware Audit Studio</div>
@@ -314,12 +356,12 @@
   </div>
 
   <div class="nav-label">核心工作区</div>
-  <button class="nav-item active" onclick="switchTab('workbench', this)"><span>原理图体检与修复</span><span class="nav-badge">19ms</span></button>
-  <button class="nav-item" onclick="switchTab('chat', this)"><span>AI 硬件副驾驶</span><span class="nav-badge">Chat</span></button>
-  <button class="nav-item" onclick="switchTab('whatif', this)"><span>What-If 升压推演</span><span class="nav-badge">NEW</span></button>
-  <button class="nav-item" onclick="switchTab('rules', this)"><span>21 条安全规则</span><span class="nav-badge">R01-21</span></button>
-  <button class="nav-item" onclick="switchTab('bench', this)"><span>多模型横向评测</span><span class="nav-badge">4直连</span></button>
-  <button class="nav-item" onclick="switchTab('history', this)"><span>历史证据与报告</span></button>
+  <button class="nav-item active" onclick="switchTab('workbench', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/></svg>原理图体检</span><span class="nav-badge">19ms</span></button>
+  <button class="nav-item" onclick="switchTab('chat', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 1 1 18 0Z"/><circle cx="9" cy="12" r="1"/><circle cx="13" cy="12" r="1"/><circle cx="17" cy="12" r="1"/></svg>AI 硬件副驾驶</span><span class="nav-badge">Chat</span></button>
+  <button class="nav-item" onclick="switchTab('whatif', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z"/></svg>What-If 推演</span><span class="nav-badge">NEW</span></button>
+  <button class="nav-item" onclick="switchTab('rules', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.5 9.5 8 11 4.5-1.5 8-6 8-11V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>21 条安全规则</span><span class="nav-badge">R01-21</span></button>
+  <button class="nav-item" onclick="switchTab('bench', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-4"/></svg>多模型评测</span><span class="nav-badge">4直连</span></button>
+  <button class="nav-item" onclick="switchTab('history', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>历史证据报告</span></button>
 
   <div class="quick-cases">
     <div class="nav-label">快速载入工程</div>
@@ -336,9 +378,15 @@
         <div class="card-hdr">
           <h2><span>⚡</span> 原理图双核审查与事务化修复台</h2>
           <div class="btn-row">
-            <button id="liveCanvasBtn" class="btn-gold btn-sm" style="display:none" onclick="reviewLiveCanvas()">🎯 一键体检当前画布</button>
-            <button class="btn-ghost btn-sm" onclick="pickLocalFile()">📂 浏览本机 .eprj3</button>
-            <button class="btn-ghost btn-sm" onclick="openInEda()">🔗 在嘉立创EDA中打开</button>
+            <button id="liveCanvasBtn" class="icon-tool-btn gold" style="display:none" onclick="reviewLiveCanvas()" title="一键体检嘉立创当前画布">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+            </button>
+            <button class="icon-tool-btn" onclick="pickLocalFile()" title="浏览本机 .eprj3 / .esch2 工程">
+              <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+            </button>
+            <button class="icon-tool-btn" onclick="openInEda()" title="在嘉立创 EDA 中打开当前工程">
+              <svg viewBox="0 0 24 24"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
+            </button>
           </div>
         </div>
         <div class="dropzone" id="dropzone">
@@ -351,14 +399,28 @@
           <input id="targetInput" type="text" placeholder="输入本地 .eprj3 工程路径或 schematic.json 路径"/>
           <select id="modelSelect" title="选择大模型厂商"><option value="">默认大模型配置</option></select>
         </div>
-        <div class="action-row">
-          <label style="font-size:13px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:8px">
+        <div class="action-row" style="margin-bottom:4px">
+          <label style="font-size:12.5px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:8px">
             <input type="checkbox" id="llmCheck"/> 启用 LLM 跨器件语义审查（关闭则仅跑 21 条毫秒级确定性引擎）
           </label>
-          <div class="btn-row">
-            <button class="btn-cyan" onclick="runAgent(false)">🔍 仅审查（只读）</button>
-            <button class="btn-emerald" onclick="runAgent(true)">🛠️ 审查 + 一键修复并复验</button>
-          </div>
+        </div>
+        <div class="img-btn-dock">
+          <button class="img-btn cyan" onclick="runAgent(false)" title="只读执行 21 条电气规则与可选 LLM 语义审查">
+            <span class="img-btn-thumb"><img src="/static/assets/btn_audit.png" alt="扫描体检"/></span>
+            <span><div class="img-btn-title">扫描体检</div><div class="img-btn-sub">只读 · 19ms 诊断</div></span>
+          </button>
+          <button class="img-btn emerald" onclick="runAgent(true)" title="自动修复缺陷、双屏障复验并输出前后拓扑对比">
+            <span class="img-btn-thumb"><img src="/static/assets/btn_fix.png" alt="一键修复"/></span>
+            <span><div class="img-btn-title">一键修复</div><div class="img-btn-sub">事务闭环 · 自动回滚</div></span>
+          </button>
+          <button class="img-btn gold" onclick="quickWhatIf()" title="模拟电源轨升压冲击并预测击穿/过热器件">
+            <span class="img-btn-thumb"><img src="/static/assets/btn_whatif.png" alt="升压推演"/></span>
+            <span><div class="img-btn-title">升压推演</div><div class="img-btn-sub">What-If 冲击预测</div></span>
+          </button>
+          <button class="img-btn violet" onclick="switchTab('chat', document.querySelectorAll('.nav-item')[1])" title="打开 AI 硬件副驾驶，基于当前原理图多轮问答">
+            <span class="img-btn-thumb"><img src="/static/assets/btn_copilot.png" alt="AI 副驾驶"/></span>
+            <span><div class="img-btn-title">AI 副驾驶</div><div class="img-btn-sub">原理图问答 · 替料</div></span>
+          </button>
         </div>
       </div>
 
@@ -368,16 +430,19 @@
           <p>基于嘉立创 EDA 专业版 CLI 与自研原生 <code>.eprj3</code> 几何拓扑重建引擎，融合 <b>21 条确定性电气安全规则（R01–R21）</b>、<b>电源树有向图电压传播</b>、<b>LDO 结温热分析</b>与 <b>4 大官方直连大模型</b>，实现“审查 → 定位 → 原地修复 → 双屏障复验/回滚”全闭环。</p>
           <div class="hero-cards">
             <button class="hcard" onclick="quickDemo('eprj3_real_power', false)">
-              <div class="htitle">① 真实 .eprj3 电源板体检</div>
+              <div class="hcard-ico"><img src="/static/assets/btn_audit.png" alt=""/></div>
+              <div class="htitle">真实 .eprj3 电源板体检</div>
               <div class="hdesc">毫秒级解析真实嘉立创工程，精准抓出 12V 轨 6.3V 电容超压（R01）与 0402 电阻过载（R02）。</div>
             </button>
             <button class="hcard" onclick="quickDemo('case1_power_buck_charger', true)">
-              <div class="htitle">② Buck + 充电板一键修复</div>
+              <div class="hcard-ico"><img src="/static/assets/btn_fix.png" alt=""/></div>
+              <div class="htitle">Buck + 充电板一键修复</div>
               <div class="hdesc">自动反算 MP1584EN 分压电阻（35k→30.9k）与 TP4056 电流电阻（600R→1.2k），对比修复前后双 SVG 图。</div>
             </button>
             <button class="hcard" onclick="quickWhatIf()">
-              <div class="htitle">③ What-If 5V→24V 升压推演</div>
-              <div class="hdesc">沿电源树拓扑自动传播冲击电压，秒级预测所有会击穿或过热的器件并给出升级方案。</div>
+              <div class="hcard-ico"><img src="/static/assets/btn_whatif.png" alt=""/></div>
+              <div class="htitle">What-If 5V→24V 升压推演</div>
+              <div class="hdesc">沿电源树拓扑自动传播冲击电压，秒级预测所有会击穿或过热的器件并给出立创替料方案。</div>
             </button>
           </div>
         </div>
@@ -507,10 +572,10 @@ function quickDemo(keyword, autoFix) {
 
 function quickWhatIf() {
   const navs = document.querySelectorAll('.nav-item');
-  switchTab('whatif', navs[1]);
+  switchTab('whatif', navs[2]);
   const sel = document.getElementById('caseSelect');
   const opt = Array.from(sel.options).find(o => o.text.includes('eprj3_real_clean'));
-  if (opt) { document.getElementById('targetInput').value = opt.value; }
+  if (opt) { document.getElementById('targetInput').value = opt.value; syncWhatIfTarget(); }
   runWhatIf();
 }
 

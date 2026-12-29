@@ -66,7 +66,8 @@ def build_eext() -> Path:
     root = Path(__file__).resolve().parent
     src_dir = root / "circuitguard-panel"
     logo_path = src_dir / "images" / "logo.png"
-    _write_logo_png(logo_path)
+    if not logo_path.exists():
+        _write_logo_png(logo_path)
 
     out_eext = root / "circuitguard-panel.eext"
     files = [

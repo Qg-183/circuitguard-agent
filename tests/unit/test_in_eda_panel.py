@@ -81,3 +81,11 @@ def test_bench_latest_endpoint() -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert "ok" in data and "rows" in data
+
+
+def test_bespoke_graphic_button_assets_served() -> None:
+    client = TestClient(app)
+    for asset in ("brand_shield.png", "btn_audit.png", "btn_fix.png", "btn_whatif.png", "btn_copilot.png"):
+        r = client.get(f"/static/assets/{asset}")
+        assert r.status_code == 200
+        assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
