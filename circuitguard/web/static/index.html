@@ -229,6 +229,13 @@
   .建议 { background: rgba(34, 211, 238, 0.18); color: #a5f3fc; border: 1px solid rgba(34, 211, 238, 0.35); }
   .ev-box { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); background: rgba(2,6,23,0.65); padding: 6px 10px; border-radius: 7px; margin-top: 6px; }
   .fix-chip { margin-top: 8px; display: inline-block; font-size: 12px; color: #6ee7b7; background: rgba(16, 185, 129, 0.13); border: 1px solid rgba(16, 185, 129, 0.35); padding: 4px 10px; border-radius: 7px; }
+  .lcsc-chip { margin-top: 8px; margin-left: 6px; display: inline-block; font-size: 12px; color: #fcd34d; background: rgba(245, 158, 11, 0.13); border: 1px solid rgba(245, 158, 11, 0.38); padding: 4px 10px; border-radius: 7px; text-decoration: none; }
+  .lcsc-chip:hover { background: rgba(245, 158, 11, 0.24); }
+  .chat-log { max-height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; padding: 12px; border-radius: 12px; background: rgba(5, 8, 17, 0.7); border: 1px solid var(--border); }
+  .chat-msg { padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+  .chat-msg.user { align-self: flex-end; max-width: 82%; background: linear-gradient(135deg, rgba(6,182,212,0.28), rgba(59,130,246,0.24)); border: 1px solid rgba(34,211,238,0.35); }
+  .chat-msg.bot { align-self: flex-start; max-width: 92%; background: rgba(16, 24, 43, 0.92); border: 1px solid var(--border); }
+  .chat-meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
 
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { border-bottom: 1px solid var(--border); padding: 10px; text-align: left; vertical-align: top; }
@@ -308,6 +315,7 @@
 
   <div class="nav-label">核心工作区</div>
   <button class="nav-item active" onclick="switchTab('workbench', this)"><span>原理图体检与修复</span><span class="nav-badge">19ms</span></button>
+  <button class="nav-item" onclick="switchTab('chat', this)"><span>AI 硬件副驾驶</span><span class="nav-badge">Chat</span></button>
   <button class="nav-item" onclick="switchTab('whatif', this)"><span>What-If 升压推演</span><span class="nav-badge">NEW</span></button>
   <button class="nav-item" onclick="switchTab('rules', this)"><span>21 条安全规则</span><span class="nav-badge">R01-21</span></button>
   <button class="nav-item" onclick="switchTab('bench', this)"><span>多模型横向评测</span><span class="nav-badge">4直连</span></button>
@@ -328,6 +336,7 @@
         <div class="card-hdr">
           <h2><span>⚡</span> 原理图双核审查与事务化修复台</h2>
           <div class="btn-row">
+            <button id="liveCanvasBtn" class="btn-gold btn-sm" style="display:none" onclick="reviewLiveCanvas()">🎯 一键体检当前画布</button>
             <button class="btn-ghost btn-sm" onclick="pickLocalFile()">📂 浏览本机 .eprj3</button>
             <button class="btn-ghost btn-sm" onclick="openInEda()">🔗 在嘉立创EDA中打开</button>
           </div>
@@ -371,6 +380,29 @@
               <div class="hdesc">沿电源树拓扑自动传播冲击电压，秒级预测所有会击穿或过热的器件并给出升级方案。</div>
             </button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1.5: AI HARDWARE COPILOT CHAT -->
+    <section id="tab-chat" class="panel">
+      <div class="card">
+        <div class="card-hdr">
+          <h2><span>💬</span> AI 硬件副驾驶 · 基于当前原理图多轮问答</h2>
+          <span style="font-size:12px;color:var(--muted)">自动注入真实器件位号、电源树与立创基础库料号上下文</span>
+        </div>
+        <div class="btn-row" style="margin-bottom:10px">
+          <button class="btn-ghost btn-sm" onclick="askPreset('当前板子最致命的风险是什么？为什么会烧板？')">🔥 为何会烧板？</button>
+          <button class="btn-ghost btn-sm" onclick="askPreset('请给我汇总一份立创商城基础库整改替料 BOM 清单（含 LCSC 料号）')">🛒 立创基础库替料清单</button>
+          <button class="btn-ghost btn-sm" onclick="askPreset('请帮我列一份该工程打板前的 5 项关键检查清单')">✅ 打板前检查清单</button>
+          <button class="btn-ghost btn-sm" onclick="askPreset('如果把主电源改高一档电压，最先击穿或过热的器件是哪几个？')">⚡ 升压耐受评估</button>
+        </div>
+        <div id="chatLog" class="chat-log">
+          <div class="chat-msg bot"><div class="chat-meta">CircuitGuard 芯盾副驾驶</div>你好！我已就绪，将结合当前选中的原理图拓扑、电源树电压和 21 条规则结论为你解答。你可以直接点上方快捷问题，或输入具体位号（如 <code>C1</code>、<code>R1</code>、<code>U1</code>）向我追问。</div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <input id="chatInput" type="text" placeholder="输入你的硬件问题，例如：C1 为什么要换 25V？有没有立创基础库料号？" onkeydown="if(event.key==='Enter') sendChat()"/>
+          <button class="btn-emerald" onclick="sendChat()">发送</button>
         </div>
       </div>
     </section>
@@ -735,14 +767,21 @@ async function runAgent(autoFix) {
     for (const f of data.findings) {
       const loc = [f.location.designator, f.location.pin, f.location.net].filter(Boolean).join(' / ');
       const ev = (f.evidence && (f.evidence.calculation || f.evidence.quote)) || '';
+      const des = f.location.designator || '';
+      const lcscHtml = f.lcsc
+        ? `<a class="lcsc-chip" href="${f.lcsc.url}" target="_blank" title="前往立创商城查看该推荐料号">🛒 立创推荐 ${f.lcsc.lcsc_id} · ${f.lcsc.spec}</a>`
+        : '';
+      const locateBtn = (window._inJlcHost && des)
+        ? `<button class="btn-ghost btn-sm" style="padding:3px 9px;font-size:11px" onclick="locateOnCanvas('${des}')">🎯 画布定位 ${des}</button>`
+        : '';
       html += `<div class="finding-card ${f.severity}" data-sev="${f.severity}">
         <div class="finding-top">
           <div><span class="badge ${f.severity}">${f.severity}</span> &nbsp;<b>${f.rule_id} · ${f.title}</b> <span style="color:var(--muted);font-size:12px">(${f.id})</span></div>
-          <code>${loc}</code>
+          <div style="display:flex;align-items:center;gap:8px">${locateBtn}<code>${loc}</code></div>
         </div>
         <div style="font-size:13px;line-height:1.55">${f.message}</div>
         ${ev ? `<div class="ev-box">📐 证据：${ev}</div>` : ''}
-        ${f.fix ? `<div class="fix-chip">🛠️ 自动修复：${f.fix.summary}</div>` : ''}
+        <div>${f.fix ? `<span class="fix-chip">🛠️ 自动修复：${f.fix.summary}</span>` : ''}${lcscHtml}</div>
       </div>`;
     }
     html += '</div>';
@@ -753,6 +792,145 @@ async function runAgent(autoFix) {
   html += '</div>';
   rbox.innerHTML = html;
   refreshHistory();
+}
+
+// ---- Bidirectional JLCEDA Pro IFrame Host Bridge ----
+window._inJlcHost = new URLSearchParams(location.search).get('host') === 'jlceda';
+window._lastLiveRaw = null;
+window._chatHistory = [];
+
+if (window._inJlcHost) {
+  const btn = document.getElementById('liveCanvasBtn');
+  if (btn) btn.style.display = 'inline-flex';
+  try { window.parent.postMessage({ type: 'cg:ping' }, '*'); } catch (_) {}
+}
+
+window.addEventListener('message', async (ev) => {
+  const msg = ev.data || {};
+  if (typeof msg !== 'object') return;
+  if (msg.type === 'cg:host-ready') {
+    window._inJlcHost = true;
+    const btn = document.getElementById('liveCanvasBtn');
+    if (btn) btn.style.display = 'inline-flex';
+  } else if (msg.type === 'cg:live-graph') {
+    if (!msg.ok || !msg.raw_schematic) {
+      showToast('⚠️ 画布读取失败：' + (msg.error || '请先打开一张原理图'), 'err');
+      return;
+    }
+    window._lastLiveRaw = msg.raw_schematic;
+    const enableLlm = document.getElementById('llmCheck').checked;
+    const model = document.getElementById('modelSelect').value || null;
+    const rbox = document.getElementById('resultBox');
+    rbox.innerHTML = '<div class="card" style="text-align:center;padding:30px"><span class="spinner"></span> &nbsp;正在体检嘉立创实时画布...</div>';
+    const res = await fetch('/api/review-live-graph', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ raw_schematic: msg.raw_schematic, enable_llm: enableLlm, model })
+    });
+    const data = await res.json();
+    if (!res.ok) { rbox.innerHTML = `<div class="fix-banner rollback">体检失败: ${JSON.stringify(data)}</div>`; return; }
+    showToast('✅ 嘉立创当前画布实时体检完成！点击缺陷卡片可直接在画布定位器件', 'ok');
+    renderRunResult(data);
+  } else if (msg.type === 'cg:located') {
+    if (msg.ok) showToast(`🎯 已在嘉立创画布高亮并居中定位：${msg.designator}`, 'ok');
+    else showToast('⚠️ 画布定位失败：' + (msg.error || '未找到器件'), 'err');
+  }
+});
+
+function reviewLiveCanvas() {
+  if (!window._inJlcHost) { showToast('请在嘉立创 EDA 扩展小窗口内使用画布实时体检', 'err'); return; }
+  showToast('⏳ 正在从嘉立创当前画布读取元件与网表...', 'ok');
+  window.parent.postMessage({ type: 'cg:extract-live' }, '*');
+}
+
+function locateOnCanvas(designator) {
+  if (!window._inJlcHost) return;
+  window.parent.postMessage({ type: 'cg:locate-component', designator }, '*');
+}
+
+function renderRunResult(data) {
+  const rbox = document.getElementById('resultBox');
+  const st = data.stats || {};
+  const hl = data.health || { score: 100, verdict: '体检完成', level: 'ok' };
+  const ringColor = hl.score >= 90 ? '#10b981' : (hl.score >= 60 ? '#f59e0b' : '#f43f5e');
+  const dash = 283 - (283 * hl.score / 100);
+  let html = `<div class="card">
+    <div class="score-hero">
+      <div class="gauge">
+        <svg viewBox="0 0 104 104">
+          <circle cx="52" cy="52" r="45" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="8"/>
+          <circle cx="52" cy="52" r="45" fill="none" stroke="${ringColor}" stroke-width="8" stroke-linecap="round" stroke-dasharray="283" stroke-dashoffset="${dash}"/>
+        </svg>
+        <div class="gauge-val" style="color:${ringColor}">${hl.score}<span>健康分</span></div>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:4px">嘉立创实时画布体检 · ${data.model_used}</div>
+        <div style="font-size:18px;font-weight:800;margin-bottom:8px">${hl.verdict}</div>
+        <div class="btn-row">
+          ${data.html_report_url ? `<a class="pill" href="${data.html_report_url}" target="_blank">📄 黑白打印报告</a>` : ''}
+          ${data.csv_report_url ? `<a class="pill" href="${data.csv_report_url}" target="_blank">📥 导出整改替料 BOM (CSV)</a>` : ''}
+        </div>
+      </div>
+    </div>`;
+  if (data.topology_svg) {
+    html += `<div class="svg-grid"><div class="svg-box"><h4>实时画布 · 电路拓扑与故障定位图</h4>${data.topology_svg}</div></div>`;
+  }
+  if (data.findings.length) {
+    html += '<div id="findingCards">' + data.findings.map(f => {
+      const loc = [f.location.designator, f.location.pin, f.location.net].filter(Boolean).join(' / ');
+      const des = f.location.designator || '';
+      const lcscHtml = f.lcsc ? `<a class="lcsc-chip" href="${f.lcsc.url}" target="_blank">🛒 立创推荐 ${f.lcsc.lcsc_id} · ${f.lcsc.spec}</a>` : '';
+      const locateBtn = des ? `<button class="btn-ghost btn-sm" style="padding:3px 9px;font-size:11px" onclick="locateOnCanvas('${des}')">🎯 画布定位 ${des}</button>` : '';
+      return `<div class="finding-card ${f.severity}" data-sev="${f.severity}">
+        <div class="finding-top"><div><span class="badge ${f.severity}">${f.severity}</span> &nbsp;<b>${f.rule_id} · ${f.title}</b></div><div style="display:flex;align-items:center;gap:8px">${locateBtn}<code>${loc}</code></div></div>
+        <div style="font-size:13px;line-height:1.55">${f.message}</div>
+        <div>${f.fix ? `<span class="fix-chip">🛠️ 自动修复：${f.fix.summary}</span>` : ''}${lcscHtml}</div>
+      </div>`;
+    }).join('') + '</div>';
+  } else {
+    html += '<div class="fix-banner">🎉 当前画布未发现电气安全问题（零误报），可以直接打板！</div>';
+  }
+  html += '</div>';
+  rbox.innerHTML = html;
+  refreshHistory();
+}
+
+// ---- AI Hardware Copilot Chat ----
+function askPreset(q) {
+  document.getElementById('chatInput').value = q;
+  sendChat();
+}
+
+async function sendChat() {
+  const inp = document.getElementById('chatInput');
+  const q = inp.value.trim();
+  if (!q) return;
+  inp.value = '';
+  const log = document.getElementById('chatLog');
+  log.innerHTML += `<div class="chat-msg user"><div class="chat-meta">你</div>${q.replace(/</g, '&lt;')}</div>`;
+  const waitId = 'cw_' + Date.now();
+  log.innerHTML += `<div class="chat-msg bot" id="${waitId}"><span class="spinner"></span> 正在结合当前原理图拓扑思考...</div>`;
+  log.scrollTop = log.scrollHeight;
+
+  const target = document.getElementById('targetInput').value.trim() || null;
+  const model = document.getElementById('modelSelect').value || null;
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ question: q, target, raw_schematic: window._lastLiveRaw, history: window._chatHistory, model })
+    });
+    const d = await res.json();
+    const el = document.getElementById(waitId);
+    if (res.ok && d.ok) {
+      el.innerHTML = `<div class="chat-meta">CircuitGuard 芯盾 · ${d.model_used}</div>${d.answer.replace(/</g, '&lt;')}`;
+      window._chatHistory.push({ role: 'user', content: q }, { role: 'assistant', content: d.answer });
+    } else {
+      el.innerHTML = '⚠️ 问答失败：' + JSON.stringify(d);
+    }
+  } catch (e) {
+    const el = document.getElementById(waitId);
+    if (el) el.innerHTML = '⚠️ 网络异常：' + String(e);
+  }
+  log.scrollTop = log.scrollHeight;
 }
 
 function filterSev(sev) {

@@ -59,13 +59,13 @@
       <div class="hdr">
         <div class="logo">CG</div>
         <div>
-          <h2>CircuitGuard 芯盾 · 内嵌工作台</h2>
-          <div class="sub">正在连接本地 Agent 引擎...</div>
+          <h2>CircuitGuard 芯盾 · 内嵌工作台 v1.1</h2>
+          <div class="sub">正在连接本地 Agent 引擎（支持画布双向联动）...</div>
         </div>
       </div>
       <p>尚未检测到本地 CircuitGuard 服务。请先在电脑上双击项目文件夹中的 <b>start_web.bat</b>，或在终端运行：</p>
       <div class="cmd">circuitguard web --port 8765</div>
-      <p>启动后本窗口将在 2 秒内自动加载，无需打开外部浏览器。</p>
+      <p>启动后本窗口将在 2 秒内自动加载，支持<b>一键体检当前画布</b>与<b>点击缺陷自动高亮定位器件</b>。</p>
       <div class="row">
         <input id="baseUrl" type="text" value="http://127.0.0.1:8765"/>
         <button onclick="probe(true)">立即重连</button>
@@ -78,6 +78,110 @@
 <script>
   let timer = null;
   let connected = false;
+
+  function _read(obj, getter, prop) {
+    try {
+      if (obj && typeof obj[getter] === 'function') return obj[getter]();
+      if (obj && prop in obj) return obj[prop];
+    } catch (_) {}
+    return '';
+  }
+
+  async function extractLiveCanvas() {
+    if (typeof eda === 'undefined' || !eda.sch_PrimitiveComponent) {
+      return { ok: false, error: '当前页面未处于原理图编辑器或未注入 EDA API' };
+    }
+    const rawComps = (await eda.sch_PrimitiveComponent.getAll()) || [];
+    const components = [];
+    for (const c of rawComps) {
+      const pid = String(_read(c, 'getState_PrimitiveId', 'primitiveId') || '');
+      const des = String(_read(c, 'getState_Designator', 'designator') || '');
+      const name = String(_read(c, 'getState_Name', 'name') || '');
+      const other = _read(c, 'getState_OtherProperty', 'otherProperty') || {};
+      const props = (other && typeof other === 'object') ? { ...other } : {};
+      const val = String(props.Value || props.Resistance || props.Capacitance || props['值'] || name || '');
+      const fp = String(props.Footprint || props.Package || props['封装'] || '');
+      const lcsc = String(_read(c, 'getState_SupplierId', 'supplierId') || props['Supplier Part'] || props.LCSC || '');
+      const mpn = String(_read(c, 'getState_ManufacturerId', 'manufacturerId') || props['Manufacturer Part'] || name || val);
+      const pins = [];
+      try {
+        const rawPins = (pid && await eda.sch_PrimitiveComponent.getAllPinsByPrimitiveId(pid)) || [];
+        for (const p of rawPins) {
+          pins.push({
+            number: String(_read(p, 'getState_PinNumber', 'pinNumber') || ''),
+            name: String(_read(p, 'getState_PinName', 'pinName') || ''),
+            net: String(_read(p, 'getState_Net', 'net') || '') || null,
+            noConnect: Boolean(_read(p, 'getState_NoConnect', 'noConnect')),
+          });
+        }
+      } catch (_) {}
+      components.push({
+        primitiveId: pid,
+        designator: des,
+        name: name,
+        value: val,
+        footprint: fp,
+        lcsc_id: lcsc,
+        mpn: mpn,
+        properties: props,
+        pins: pins,
+      });
+    }
+    return {
+      ok: true,
+      raw_schematic: {
+        project: { name: '嘉立创实时原理图画布' },
+        schematics: [{ name: 'CurrentSchematic', pages: [{ name: 'ActiveSheet', components }] }],
+      },
+    };
+  }
+
+  async function locateComponentOnCanvas(designator) {
+    if (typeof eda === 'undefined' || !eda.sch_PrimitiveComponent) {
+      return { ok: false, error: '当前页面未注入 EDA 画布 API' };
+    }
+    const target = String(designator || '').trim().toUpperCase();
+    if (!target) return { ok: false, error: '位号为空' };
+    const rawComps = (await eda.sch_PrimitiveComponent.getAll()) || [];
+    const matched = rawComps.find(c => String(_read(c, 'getState_Designator', 'designator') || '').trim().toUpperCase() === target);
+    if (!matched) return { ok: false, error: '当前画布未找到器件 ' + target };
+    const pid = String(_read(matched, 'getState_PrimitiveId', 'primitiveId') || '');
+    if (!pid) return { ok: false, error: '无法读取器件图元 ID' };
+    if (eda.sch_SelectControl) {
+      try { await eda.sch_SelectControl.clearSelected(); } catch (_) {}
+      await eda.sch_SelectControl.doSelectPrimitives([pid]);
+    }
+    if (eda.dmt_EditorControl && typeof eda.dmt_EditorControl.zoomToSelectedPrimitives === 'function') {
+      await eda.dmt_EditorControl.zoomToSelectedPrimitives();
+    }
+    return { ok: true, designator: target, primitiveId: pid };
+  }
+
+  // Bidirectional postMessage bridge between JLCEDA host and embedded CircuitGuard Studio
+  window.addEventListener('message', async (ev) => {
+    const msg = ev.data || {};
+    const frame = document.getElementById('appFrame');
+    if (!frame || !frame.contentWindow || typeof msg !== 'object') return;
+    const reply = (payload) => frame.contentWindow.postMessage(payload, '*');
+
+    if (msg.type === 'cg:ping') {
+      reply({ type: 'cg:host-ready', hasEda: typeof eda !== 'undefined' });
+    } else if (msg.type === 'cg:extract-live') {
+      try {
+        const res = await extractLiveCanvas();
+        reply({ type: 'cg:live-graph', ...res });
+      } catch (e) {
+        reply({ type: 'cg:live-graph', ok: false, error: String(e) });
+      }
+    } else if (msg.type === 'cg:locate-component') {
+      try {
+        const res = await locateComponentOnCanvas(msg.designator);
+        reply({ type: 'cg:located', ...res });
+      } catch (e) {
+        reply({ type: 'cg:located', ok: false, error: String(e) });
+      }
+    }
+  });
 
   async function probe(manual) {
     if (connected) return;
@@ -93,7 +197,7 @@
         connected = true;
         if (timer) clearInterval(timer);
         const frame = document.getElementById('appFrame');
-        frame.src = base + '/?embed=1';
+        frame.src = base + '/?embed=1&host=jlceda';
         frame.style.display = 'block';
         document.getElementById('waitBox').style.display = 'none';
         return;

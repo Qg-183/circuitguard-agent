@@ -17,10 +17,14 @@ from pydantic import BaseModel
 
 from circuitguard.bench.runner import run_benchmark
 from circuitguard.eda import EdaBridge, EdaBridgeError
+from circuitguard.graph.eprj3_parser import load_graph_from_eprj3
+from circuitguard.graph.extractor import build_graph_from_raw, load_graph_from_json_file
 from circuitguard.graph.model import DesignGraph
 from circuitguard.graph.svg_render import render_topology_svg
-from circuitguard.llm.adapter import load_models_config
-from circuitguard.orchestrator import CircuitGuardOrchestrator
+from circuitguard.knowledge.lcsc_catalog import attach_lcsc_recommendations, recommend_lcsc_for_finding
+from circuitguard.llm.adapter import ModelAdapter, load_models_config
+from circuitguard.orchestrator import CircuitGuardOrchestrator, RunSummary
+from circuitguard.review.llm_review import run_llm_semantic_review
 from circuitguard.review.rules import RuleEngine
 from circuitguard.review.whatif import run_whatif_analysis
 
@@ -85,6 +89,20 @@ class WhatIfRequest(BaseModel):
 
 class OpenEdaRequest(BaseModel):
     target: str
+
+
+class LiveGraphRequest(BaseModel):
+    raw_schematic: dict[str, Any]
+    enable_llm: bool = False
+    model: Optional[str] = None
+
+
+class ChatRequest(BaseModel):
+    question: str
+    target: Optional[str] = None
+    raw_schematic: Optional[dict[str, Any]] = None
+    history: list[dict[str, str]] = []
+    model: Optional[str] = None
 
 
 def _compute_health_score(findings: list[dict[str, Any]]) -> dict[str, Any]:
@@ -278,11 +296,15 @@ def api_run_csv(run_name: str):
     findings = json.loads(fp.read_text(encoding="utf-8"))
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["ID", "规则", "严重度", "位号", "引脚", "网络", "问题描述", "证据/计算依据", "修复建议"])
+    writer.writerow([
+        "ID", "规则", "严重度", "位号", "引脚", "网络", "问题描述",
+        "证据/计算依据", "修复建议", "推荐立创料号(LCSC)", "替料规格", "立创商城链接",
+    ])
     for f in findings:
         loc = f.get("location") or {}
         ev = f.get("evidence") or {}
         fix = f.get("fix") or {}
+        lcsc = f.get("lcsc") or recommend_lcsc_for_finding(f) or {}
         writer.writerow([
             f.get("id", ""),
             f.get("rule_id", ""),
@@ -293,6 +315,9 @@ def api_run_csv(run_name: str):
             f.get("message", ""),
             ev.get("calculation") or ev.get("quote") or "",
             fix.get("summary", "需人工评估") if fix else "需人工评估",
+            lcsc.get("lcsc_id", ""),
+            lcsc.get("spec", ""),
+            lcsc.get("url", ""),
         ])
     return PlainTextResponse(
         content="\ufeff" + buf.getvalue(),
@@ -403,10 +428,187 @@ def api_run(req: RunRequest) -> dict[str, Any]:
         except Exception:  # noqa: BLE001
             payload["after_topology_svg"] = ""
     run_folder = Path(summary.evidence_dir).name
+    attach_lcsc_recommendations(payload.get("findings") or [])
     payload["health"] = _compute_health_score(payload.get("findings") or [])
     payload["html_report_url"] = f"/api/runs/{run_folder}/report.html"
     payload["csv_report_url"] = f"/api/runs/{run_folder}/findings.csv"
     return payload
+
+
+def _load_graph_any(target: Optional[str], raw_schematic: Optional[dict[str, Any]]) -> Optional[DesignGraph]:
+    if raw_schematic:
+        return build_graph_from_raw(raw_schematic, project_path="live_eda_canvas")
+    if target:
+        p = Path(target)
+        if p.exists():
+            if p.suffix.lower() == ".json":
+                return load_graph_from_json_file(p)
+            return load_graph_from_eprj3(p)
+    return None
+
+
+@app.post("/api/review-live-graph")
+def api_review_live_graph(req: LiveGraphRequest) -> dict[str, Any]:
+    """Review a live schematic graph pushed directly from the JLCEDA Pro .eext embedded window."""
+    graph = build_graph_from_raw(req.raw_schematic, project_path="live_eda_canvas")
+    findings = RuleEngine().run_all(graph)
+    model_used = "deterministic-only"
+    warnings: list[str] = []
+
+    if req.enable_llm:
+        default_key, models = load_models_config()
+        key = req.model or default_key
+        cfg = models.get(key)
+        if cfg and cfg.is_configured():
+            adapter = ModelAdapter(cfg)
+            model_used = f"{cfg.vendor}/{cfg.model}"
+            llm_findings, llm_resp = run_llm_semantic_review(graph, findings, adapter)
+            if llm_resp and not llm_resp.ok:
+                warnings.append(f"LLM 审查已降级: {llm_resp.error}")
+            findings.extend(llm_findings)
+        else:
+            warnings.append("未检测到可用大模型 API Key，本次仅运行 21 条确定性规则引擎。")
+
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_folder = f"{stamp}_live_eda_canvas"
+    ev_dir = Path("runs") / run_folder
+    ev_dir.mkdir(parents=True, exist_ok=True)
+    (ev_dir / "step01_design_graph.json").write_text(graph.model_dump_json(indent=2), encoding="utf-8")
+    finding_dicts = attach_lcsc_recommendations([f.model_dump() for f in findings])
+    (ev_dir / "step02_findings.json").write_text(
+        json.dumps(finding_dicts, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    summary = RunSummary(
+        run_id=run_folder,
+        project=graph.project_name or "嘉立创实时画布",
+        mode="live_eda_iframe",
+        model_used=model_used,
+        state_trace=["Extract(live_eda_iframe)", "Review(deterministic)" + ("+LLM" if req.enable_llm else ""), "Report"],
+        findings=findings,
+        warnings=warnings,
+        evidence_dir=str(ev_dir),
+    )
+    CircuitGuardOrchestrator._write_report(ev_dir, summary)
+
+    payload = summary.model_dump()
+    payload["findings"] = finding_dicts
+    payload["stats"] = {
+        "components": len(graph.components),
+        "nets": len(graph.nets),
+        "power_rails": [
+            {"name": k, "voltage": v.voltage, "pins": len(v.pins)}
+            for k, v in graph.nets.items()
+            if v.is_power
+        ],
+    }
+    payload["topology_svg"] = render_topology_svg(graph, findings)
+    payload["health"] = _compute_health_score(finding_dicts)
+    payload["html_report_url"] = f"/api/runs/{run_folder}/report.html"
+    payload["csv_report_url"] = f"/api/runs/{run_folder}/findings.csv"
+    return payload
+
+
+def _deterministic_chat_fallback(question: str, graph: Optional[DesignGraph], findings: list[dict[str, Any]]) -> str:
+    """Zero-dependency offline fallback when no LLM API key is configured or network fails."""
+    q = question.strip()
+    lines: list[str] = []
+    if graph:
+        rails = [f"{k}({v.voltage}V)" for k, v in graph.nets.items() if v.is_power and v.voltage is not None]
+        lines.append(f"**当前工程概览**：`{graph.project_name}` 共 {len(graph.components)} 个器件、{len(graph.nets)} 条网络，电源轨：{', '.join(rails) or '未标注'}。")
+    if not findings:
+        lines.append("✅ 当前 21 条确定性电气安全规则未检出缺陷（零误报），可以直接准备打板。")
+        return "\n\n".join(lines)
+
+    # Check if user asked about specific designators or BOM/LCSC
+    q_up = q.upper()
+    matched = [
+        f for f in findings
+        if (f.get("location") or {}).get("designator") and str((f.get("location") or {}).get("designator")).upper() in q_up
+    ]
+    target_list = matched or findings
+    if any(kw in q for kw in ("料号", "立创", "BOM", "替料", "买", "选型", "商城")):
+        lines.append("**立创基础库推荐整改替料清单**：")
+        for f in target_list:
+            loc = (f.get("location") or {}).get("designator") or "-"
+            lcsc = f.get("lcsc") or recommend_lcsc_for_finding(f)
+            if lcsc:
+                lines.append(f"- `{loc}`（{f.get('rule_id')}）：推荐 **`{lcsc['lcsc_id']}`** — {lcsc['spec']}（{lcsc['url']}）")
+        return "\n".join(lines)
+
+    lines.append(f"**针对当前检出的 {len(target_list)} 项关键风险解析**：")
+    for f in target_list[:6]:
+        loc = "/".join(x for x in ((f.get("location") or {}).get("designator"), (f.get("location") or {}).get("net")) if x)
+        fix_txt = (f.get("fix") or {}).get("summary") or "需人工评估改型"
+        lcsc = f.get("lcsc") or recommend_lcsc_for_finding(f)
+        lcsc_txt = f" | 立创推荐：`{lcsc['lcsc_id']}`（{lcsc['spec']}）" if lcsc else ""
+        lines.append(f"- **[{f.get('severity')}] {f.get('rule_id')} · `{loc}`**：{f.get('message')}\n  - 修复建议：{fix_txt}{lcsc_txt}")
+    return "\n".join(lines)
+
+
+@app.post("/api/chat")
+def api_chat(req: ChatRequest) -> dict[str, Any]:
+    """Context-aware AI Hardware Copilot Q&A grounded in the active schematic graph and findings."""
+    q = req.question.strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="请输入你的问题")
+
+    graph = _load_graph_any(req.target, req.raw_schematic)
+    findings_raw = RuleEngine().run_all(graph) if graph else []
+    findings = attach_lcsc_recommendations([f.model_dump() for f in findings_raw])
+
+    # Build grounded engineering context for LLM
+    ctx_parts: list[str] = []
+    if graph:
+        rails = [f"{k}={v.voltage}V" for k, v in graph.nets.items() if v.is_power and v.voltage is not None]
+        comps = [f"{c.designator}({c.value or c.name}, {c.footprint})" for c in graph.components[:40]]
+        ctx_parts.append(f"工程: {graph.project_name} | 器件数: {len(graph.components)} | 网络数: {len(graph.nets)}")
+        ctx_parts.append(f"电源轨: {', '.join(rails) or '无'}")
+        ctx_parts.append(f"主要器件: {', '.join(comps)}")
+    if findings:
+        f_lines = []
+        for f in findings[:12]:
+            loc = (f.get("location") or {}).get("designator") or (f.get("location") or {}).get("net") or "-"
+            lcsc = f.get("lcsc") or {}
+            f_lines.append(
+                f"[{f['severity']}] {f['rule_id']} {loc}: {f['message']} "
+                f"(修复: {(f.get('fix') or {}).get('summary', '人工评估')}; "
+                f"立创推荐: {lcsc.get('lcsc_id', '')} {lcsc.get('spec', '')})"
+            )
+        ctx_parts.append("确定性规则检出问题:\n" + "\n".join(f_lines))
+    else:
+        ctx_parts.append("确定性规则检出问题: 0 项（当前电路通过 R01-R21 全部核查）。")
+
+    default_key, models = load_models_config()
+    key = req.model or default_key
+    cfg = models.get(key)
+    if cfg and cfg.is_configured():
+        adapter = ModelAdapter(cfg)
+        sys_prompt = (
+            "你是 CircuitGuard 芯盾硬件副驾驶，专注嘉立创EDA原理图审查、器件选型与打板前风控。"
+            "必须严格基于以下真实电路上下文回答，直接引用真实位号（如 C1/R1/U1）、数值公式与立创基础库料号，"
+            "严禁编造不存在的器件或参数。回答简洁清晰、分条列出。\n\n" + "\n".join(ctx_parts)
+        )
+        hist_text = ""
+        for h in req.history[-4:]:
+            role = "工程师" if h.get("role") == "user" else "芯盾"
+            hist_text += f"{role}: {h.get('content', '')}\n"
+        user_prompt = (f"对话上下文:\n{hist_text}\n当前问题: {q}") if hist_text else q
+        resp = adapter.chat(sys_prompt, user_prompt, json_mode=False)
+        if resp.ok and resp.content.strip():
+            return {
+                "ok": True,
+                "answer": resp.content.strip(),
+                "model_used": f"{cfg.vendor}/{cfg.model}",
+                "fallback": False,
+            }
+
+    return {
+        "ok": True,
+        "answer": _deterministic_chat_fallback(q, graph, findings),
+        "model_used": "deterministic-copilot",
+        "fallback": True,
+    }
 
 
 @app.get("/", response_class=HTMLResponse)

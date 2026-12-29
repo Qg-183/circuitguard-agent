@@ -2,13 +2,16 @@
 
 > 仓库：https://github.com/Qg-183/circuitguard-agent · `#嘉立创EDA AI生态热身赛`
 
-## v0.2.0（2026-12-28）
+## v0.2.0（2026-12-28 – 2026-12-29）
 
-- **嘉立创 EDA 内嵌小窗口插件（`.eext`）与桌面迷你小窗**：
-  - 新增原生嘉立创 EDA 专业版扩展插件 `extensions/circuitguard-panel.eext`（`extension.json` + `edaEsbuildExportName` 入口 + `eda.sys_IFrame.openIFrame` 可拖拽/折叠浮动窗口 + 自动探测重连壳页面）；
+- **嘉立创 EDA 原生内嵌小窗口双向画布联动（`.eext` v1.1.0）**：
+  - 升级 `extensions/circuitguard-panel.eext` 与 `POST /api/review-live-graph`：通过 `postMessage` + `eda.sch_PrimitiveComponent` / `eda.sch_SelectControl` / `eda.dmt_EditorControl.zoomToSelectedPrimitives`，支持在嘉立创编辑器内**一键体检当前画布**与**点击缺陷卡片自动高亮并居中定位故障器件**；
   - 新增 `circuitguard app` 命令与 `start_mini_window.bat` 一键无地址栏桌面精简小窗启动器；
-  - Web 工作台新增 `?embed=1` 紧凑小窗模式（窄屏自动将侧边栏切换为顶部迷你导航栏）、`/api/health` 极速探测端点与 `CORSMiddleware` 跨域支持；
-  - Web 首屏初始化改为非阻塞并行加载（消除 `/api/doctor` 3.4s 阻塞，首屏快 100x），新增内置演示样例自动沙箱保护、`GET /api/bench/latest` 成绩单自动渲染、What-If 当前工程条与一键预设、深色 Toast 提示并统一全部 `R01–R21` 文案。
+- **AI 硬件副驾驶多轮对话（`/api/chat`）与立创基础库替料 BOM**：
+  - 新增 `POST /api/chat` 与工作台「💬 AI 硬件副驾驶」Tab，自动注入当前电路器件、电源树与规则结论上下文，支持多模型问答与零依赖离线降级；
+  - 新增 `circuitguard/knowledge/lcsc_catalog.py`，为缺陷自动匹配立创商城 SMT 基础库料号（LCSC ID）与直达链接，并在 `findings.csv` 中自动生成《打板前整改替料 BOM》；
+- **Web Studio 性能与演示体验升级**：
+  - 新增 `?embed=1` 紧凑小窗模式、`/api/health` 极速探测、`CORSMiddleware`、首屏并行提速 100x、内置演示样例自动沙箱保护、`GET /api/bench/latest` 成绩单自动渲染、What-If 一键预设与深色 Toast 提示；单元测试扩展至 **43 项全绿**。
 
 ## v0.1.0（2026-12-27）
 
