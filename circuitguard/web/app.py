@@ -597,7 +597,7 @@ def api_chat(req: ChatRequest) -> dict[str, Any]:
             role = "工程师" if h.get("role") == "user" else "芯盾"
             hist_text += f"{role}: {h.get('content', '')}\n"
         user_prompt = (f"对话上下文:\n{hist_text}\n当前问题: {q}") if hist_text else q
-        resp = adapter.chat(sys_prompt, user_prompt, json_mode=False)
+        resp = adapter.chat(sys_prompt, user_prompt)
         if resp.ok and resp.content.strip():
             return {
                 "ok": True,

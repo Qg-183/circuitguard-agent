@@ -102,6 +102,43 @@ class ModelAdapter:
         self.config = config
         self.max_retries = max_retries
 
+    def chat(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.3,
+    ) -> LlmResponse:
+        """Plain-text chat completion with temperature auto-fallback and retries."""
+        api_key = self.config.resolve_api_key()
+        if self.config.api_key_env and not api_key:
+            return LlmResponse(
+                ok=False,
+                vendor=self.config.vendor,
+                model=self.config.model,
+                error=f"环境变量 {self.config.api_key_env} 未配置",
+            )
+        eff_temp = self.config.temperature if self.config.temperature is not None else temperature
+        last_err = ""
+        for attempt in range(self.max_retries + 1):
+            t0 = time.perf_counter()
+            try:
+                if self.config.protocol == "anthropic":
+                    resp = self._call_anthropic(api_key, system_prompt, user_prompt, eff_temp)
+                else:
+                    resp = self._call_openai(api_key, system_prompt, user_prompt, eff_temp)
+                resp.latency_ms = int((time.perf_counter() - t0) * 1000)
+                if not resp.ok and "only 1 is allowed" in resp.error and eff_temp != 1.0:
+                    eff_temp = 1.0
+                    continue
+                if resp.ok and resp.content.strip():
+                    return resp
+                last_err = resp.error or "模型返回空内容"
+            except Exception as exc:  # noqa: BLE001
+                last_err = str(exc)
+            if attempt < self.max_retries:
+                time.sleep(1.0 * (attempt + 1))
+        return LlmResponse(ok=False, vendor=self.config.vendor, model=self.config.model, error=last_err)
+
     def chat_json(
         self,
         system_prompt: str,
