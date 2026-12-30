@@ -1165,12 +1165,12 @@ init().then(() => {
       switchTab('whatif', navs[2]);
       await sleep(800);
       applyWiPreset('5V', 24);
-      await sleep(8500);
-      // 4. AI Hardware Copilot live DeepSeek Q&A grounded in 294-comp 4-layer board
-      switchTab('chat', navs[1]);
-      await sleep(1000);
-      askPreset('请简洁总结这块 4 层板打板前最需要整改的 4 个问题，并给出 C1 和 R3 的立创基础库替料料号。');
-      await sleep(11500);
+      await sleep(8000);
+      // 4. Auto-hide screenshot capture -> restore -> multimodal Vision Q&A with visual SVG + LCSC cards
+      await captureAndAsk();
+      await sleep(2500);
+      await sendChat();
+      await sleep(16500);
       // 5. Error handling demo: invalid path triggers graceful Toast (no crash)
       switchTab('workbench', navs[0]);
       await sleep(800);
@@ -1184,7 +1184,7 @@ init().then(() => {
       await sleep(6500);
       // 7. 21 deterministic electrical safety rules (R01-R21)
       switchTab('rules', navs[3]);
-      await sleep(5500);
+      await sleep(6000);
     })();
   }
 });

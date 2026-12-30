@@ -6,6 +6,7 @@ import base64
 import csv
 import io
 import json
+import mimetypes
 import os
 import shutil
 import subprocess
@@ -14,6 +15,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
+
+# Ensure Windows registry quirks never serve .svg as text/plain
+mimetypes.add_type("image/svg+xml", ".svg")
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware

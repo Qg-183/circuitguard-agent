@@ -98,4 +98,5 @@ def test_bespoke_graphic_button_assets_served() -> None:
     ):
         r = client.get(f"/static/assets/buttons/{btn_svg}")
         assert r.status_code == 200
+        assert r.headers.get("content-type", "").startswith("image/svg+xml")
         assert "<svg" in r.text and "<text" in r.text
