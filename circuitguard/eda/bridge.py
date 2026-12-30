@@ -181,6 +181,8 @@ class EdaBridge:
         args = ["open", "--path", norm_path]
         if headless:
             args.append("--headless")
+        else:
+            args.append("--no-headless")
         resp = self._run_json(args, tag="open_project", timeout=45.0)
         if not resp.ok:
             raise EdaBridgeError(f"打开工程失败: {resp.error or resp.raw}", resp.raw)

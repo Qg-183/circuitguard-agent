@@ -35,3 +35,16 @@ def test_discover_local_and_drag_drop_upload():
     r_run = client.post("/api/run", json={"target": up_path, "auto_fix": False, "enable_llm": False})
     assert r_run.status_code == 200
     assert r_run.json()["health"]["score"] == 100
+
+
+def test_eda_guide_route_and_approval_modal_reasons():
+    client = TestClient(web_app)
+    routes = {r.path for r in web_app.routes}
+    assert "/api/eda-guide" in routes
+    assert "/api/sync-eda-canvas" in routes
+
+    html = client.get("/").text
+    assert 'id="fixConfirmModal"' in html
+    assert "修改理由" in html
+    assert "审核通过 · 自动在嘉立创中修复" in html
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in html

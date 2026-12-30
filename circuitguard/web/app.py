@@ -734,6 +734,40 @@ class FocusDesignatorRequest(BaseModel):
     designator: Optional[str] = None  # None or "ALL" zooms to full schematic
 
 
+class EdaGuideRequest(BaseModel):
+    designator: Optional[str] = None
+    message: str
+    msg_type: str = "warn"  # info | warn | success | error
+    timer: int = 8
+
+
+@app.post("/api/eda-guide")
+def api_eda_guide(req: EdaGuideRequest) -> dict[str, Any]:
+    """Zoom to component (optional) and show native operational guidance toast inside JLCEDA Pro."""
+    try:
+        des = (req.designator or "").strip().upper()
+        js = (
+            "await eda.dmt_Project.waitForReady();\n"
+            "if (args.designator && args.designator !== 'ALL') {\n"
+            "  const comps = (await eda.sch_PrimitiveComponent.getAll()) || [];\n"
+            "  const c = comps.find(x => String(x.getState_Designator ? x.getState_Designator() : x.designator || '').trim().toUpperCase() === args.designator);\n"
+            "  if (c) {\n"
+            "    const pid = c.getState_PrimitiveId ? c.getState_PrimitiveId() : c.primitiveId;\n"
+            "    try { await eda.sch_SelectControl.clearSelected(); } catch (_) {}\n"
+            "    try { await eda.sch_SelectControl.doSelectPrimitives([pid]); } catch (_) {}\n"
+            "    try { await eda.dmt_EditorControl.zoomToSelectedPrimitives(); } catch (_) {}\n"
+            "  }\n"
+            "}\n"
+            "if (eda.sys_Message && typeof eda.sys_Message.showToastMessage === 'function') {\n"
+            "  eda.sys_Message.showToastMessage(args.message, args.msg_type || 'info', args.timer || 8);\n"
+            "}\n"
+            "return { guided: true, designator: args.designator };\n"
+        )
+        return _run_live_eda_js(js, {"designator": des, "message": req.message, "msg_type": req.msg_type, "timer": req.timer})
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+
+
 @app.post("/api/eda-focus")
 def api_eda_focus(req: FocusDesignatorRequest) -> dict[str, Any]:
     """Highlight and zoom to a specific component (e.g. C1, R3) or full schematic inside JLCEDA Pro."""
@@ -789,6 +823,7 @@ def api_sync_eda_canvas(req: SyncCanvasRequest) -> dict[str, Any]:
             "  try { await eda.dmt_EditorControl.zoomToSelectedPrimitives(); } catch (_) {}\n"
             "}\n"
             "try { await eda.sch_Document.save(); } catch (_) {}\n"
+            "try { if (eda.sys_Message && eda.sys_Message.showToastMessage && updated.length) eda.sys_Message.showToastMessage('✅ CircuitGuard 已按您审核的方案原地修改 ' + updated.join('、') + ' 并自动保存！', 'success', 8); } catch (_) {}\n"
             "return { updated, focused: Boolean(focusId) };\n"
         )
         return _run_live_eda_js(js_code, {"updates": req.updates, "focus_designator": req.focus_designator})

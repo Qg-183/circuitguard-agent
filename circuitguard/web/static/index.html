@@ -7,21 +7,21 @@
 <link rel="icon" href="/favicon.ico" type="image/svg+xml"/>
 <style>
   :root {
-    --bg: #0c234b;
-    --sidebar: rgba(11, 34, 74, 0.88);
-    --surface: rgba(16, 46, 94, 0.76);
-    --surface-2: rgba(23, 62, 122, 0.76);
-    --border: rgba(56, 189, 248, 0.28);
-    --border-glow: rgba(56, 189, 248, 0.65);
+    --bg: #0f2f66;
+    --sidebar: rgba(13, 45, 98, 0.9);
+    --surface: rgba(20, 62, 128, 0.78);
+    --surface-2: rgba(28, 82, 162, 0.78);
+    --border: rgba(96, 195, 255, 0.38);
+    --border-glow: rgba(56, 189, 248, 0.8);
     --text: #ffffff;
-    --text-2: #dbeafe;
-    --muted: #93c5fd;
+    --text-2: #e0f2fe;
+    --muted: #bae6fd;
     --emerald: #2dd4bf;
     --cyan: #38bdf8;
-    --gold: #fbbf24;
-    --violet: #a5b4fc;
+    --gold: #fcd34d;
+    --violet: #c4b5fd;
     --rose: #fb7185;
-    --orange: #fb923c;
+    --orange: #fdba74;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -33,14 +33,14 @@
     text-rendering: optimizeLegibility;
     background-color: var(--bg);
     background-image:
-      radial-gradient(ellipse 68% 52% at 15% 0%, rgba(56, 189, 248, 0.28), transparent 65%),
-      radial-gradient(ellipse 60% 48% at 88% 8%, rgba(34, 211, 238, 0.24), transparent 62%),
-      radial-gradient(ellipse 52% 48% at 72% 96%, rgba(37, 99, 235, 0.28), transparent 66%),
-      linear-gradient(rgba(125, 211, 252, 0.08) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(125, 211, 252, 0.08) 1px, transparent 1px),
-      linear-gradient(rgba(125, 211, 252, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(125, 211, 252, 0.035) 1px, transparent 1px),
-      linear-gradient(145deg, #0b1f44 0%, #103269 48%, #0d2858 100%);
+      radial-gradient(ellipse 72% 56% at 12% 0%, rgba(56, 189, 248, 0.42), transparent 64%),
+      radial-gradient(ellipse 64% 52% at 90% 6%, rgba(34, 211, 238, 0.36), transparent 60%),
+      radial-gradient(ellipse 56% 52% at 70% 96%, rgba(59, 130, 246, 0.4), transparent 64%),
+      linear-gradient(rgba(147, 218, 255, 0.11) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(147, 218, 255, 0.11) 1px, transparent 1px),
+      linear-gradient(rgba(147, 218, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(147, 218, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(145deg, #0e2d62 0%, #15458f 48%, #103775 100%);
     background-size: 100% 100%, 100% 100%, 100% 100%, 144px 144px, 144px 144px, 36px 36px, 36px 36px, 100% 100%;
     color: var(--text);
     display: flex;
@@ -133,13 +133,13 @@
 
   .card {
     position: relative;
-    background: linear-gradient(155deg, rgba(19, 54, 110, 0.8), rgba(12, 36, 78, 0.84));
-    backdrop-filter: blur(16px);
-    border: 1px solid var(--border);
+    background: linear-gradient(155deg, rgba(24, 72, 146, 0.84), rgba(15, 48, 104, 0.88));
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(96, 195, 255, 0.42);
     border-radius: 18px;
     padding: clamp(14px, 2vw, 24px) clamp(14px, 2.2vw, 26px);
     margin-bottom: clamp(12px, 1.8vw, 22px);
-    box-shadow: 0 14px 38px rgba(4, 16, 40, 0.42), inset 0 1px 0 rgba(186, 230, 253, 0.24);
+    box-shadow: 0 14px 38px rgba(6, 24, 58, 0.36), inset 0 1px 0 rgba(224, 242, 254, 0.34);
     min-width: 0;
   }
   .card::after {
@@ -256,8 +256,9 @@
   .score-hero {
     display: flex; flex-wrap: wrap; gap: 18px 22px; align-items: center;
     padding: clamp(14px, 2vw, 20px) clamp(16px, 2.2vw, 24px); border-radius: 16px; margin-bottom: 18px;
-    background: linear-gradient(135deg, rgba(16, 52, 108, 0.88), rgba(14, 74, 134, 0.72));
-    border: 1px solid rgba(56, 189, 248, 0.38);
+    background: linear-gradient(135deg, rgba(22, 74, 152, 0.9), rgba(14, 96, 168, 0.78));
+    border: 1px solid rgba(96, 195, 255, 0.5);
+    box-shadow: 0 8px 26px rgba(6, 24, 62, 0.3), inset 0 1px 0 rgba(224, 242, 254, 0.3);
   }
   .score-hero > div:nth-child(2) { flex: 1 1 220px; min-width: 0; }
   .gauge { position: relative; width: 104px; height: 104px; flex-shrink: 0; }
@@ -270,8 +271,9 @@
   .gauge-val span { font-size: 12px; font-weight: 600; color: var(--text-2); }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-bottom: 18px; }
   .kpi {
-    background: rgba(10, 34, 76, 0.78); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 13px; padding: 14px 16px;
-    border-top: 2px solid var(--cyan); min-width: 0;
+    background: linear-gradient(160deg, rgba(18, 60, 126, 0.86), rgba(12, 42, 92, 0.86));
+    border: 1px solid rgba(96, 195, 255, 0.36); border-radius: 13px; padding: 14px 16px;
+    border-top: 2.5px solid var(--cyan); min-width: 0;
   }
   .kpi.em { border-top-color: var(--emerald); }
   .kpi.ro { border-top-color: var(--rose); }
@@ -289,13 +291,13 @@
 
   .svg-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin: 16px 0; }
   .svg-grid.dual { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
-  .svg-box { background: rgba(9, 28, 64, 0.84); border: 1px solid rgba(56, 189, 248, 0.32); border-radius: 14px; padding: 14px; min-width: 0; overflow: hidden; }
+  .svg-box { background: rgba(12, 42, 92, 0.86); border: 1px solid rgba(96, 195, 255, 0.38); border-radius: 14px; padding: 14px; min-width: 0; overflow: hidden; }
   .svg-box svg { width: 100%; height: auto; max-width: 100%; display: block; }
-  .svg-box h4 { margin: 0 0 12px; font-size: 14.5px; font-weight: 700; color: #7dd3fc; }
+  .svg-box h4 { margin: 0 0 12px; font-size: 14.5px; font-weight: 700; color: #bae6fd; }
 
   /* ---- Finding Cards & Tables ---- */
   .finding-card {
-    background: rgba(11, 35, 76, 0.84); border: 1px solid rgba(56, 189, 248, 0.28);
+    background: linear-gradient(155deg, rgba(18, 58, 122, 0.88), rgba(13, 44, 96, 0.9)); border: 1px solid rgba(96, 195, 255, 0.36);
     border-left: 4px solid var(--cyan); border-radius: 13px; padding: 16px 18px; margin-bottom: 12px;
     font-size: 14px; line-height: 1.65;
   }
@@ -340,16 +342,17 @@
   }
   .confirm-modal.show { display: flex; }
   .confirm-card {
-    width: min(640px, 95vw); max-height: 86vh; overflow-y: auto;
-    background: #0c1428; border: 1px solid rgba(52, 211, 153, 0.42); border-radius: 16px;
-    padding: 22px 24px; box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+    width: min(680px, 95vw); max-height: 86vh; overflow-y: auto;
+    background: linear-gradient(155deg, rgba(22, 70, 144, 0.98), rgba(13, 46, 102, 0.98));
+    border: 1.5px solid rgba(96, 195, 255, 0.72); border-radius: 18px;
+    padding: 22px 24px; box-shadow: 0 24px 64px rgba(4, 18, 48, 0.72), 0 0 32px rgba(56, 189, 248, 0.25);
   }
-  .confirm-card h3 { margin: 0 0 8px; font-size: 18px; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+  .confirm-card h3 { margin: 0 0 8px; font-size: 18px; color: #ffffff; display: flex; align-items: center; gap: 8px; }
   .confirm-sub { font-size: 13.5px; color: var(--text-2); margin-bottom: 14px; line-height: 1.6; }
-  .confirm-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+  .confirm-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
   .confirm-item {
-    display: flex; align-items: flex-start; gap: 11px; padding: 11px 13px; border-radius: 11px;
-    background: rgba(5, 8, 17, 0.78); border: 1px solid var(--border); cursor: pointer;
+    display: flex; align-items: flex-start; gap: 11px; padding: 12px 14px; border-radius: 12px;
+    background: rgba(10, 34, 78, 0.86); border: 1px solid rgba(96, 195, 255, 0.36); cursor: pointer;
   }
   .confirm-item:hover { border-color: rgba(34, 211, 238, 0.45); }
   .confirm-item input { margin-top: 4px; width: 16px; height: 16px; accent-color: #10b981; cursor: pointer; }
@@ -399,6 +402,7 @@
   body.embed .main-inner { max-width: 100%; }
   body.embed .card { padding: clamp(12px, 1.8vw, 18px) clamp(12px, 2vw, 20px); border-radius: 14px; margin-bottom: 14px; min-width: 0; }
   body.embed .dropzone { padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
+  body.embed .img-btn-dock { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   body.embed .img-btn { padding: 10px 11px; gap: 10px; min-width: 0; }
   body.embed .img-btn-thumb { width: 42px; height: 42px; }
   body.embed .img-btn-title { font-size: 13.5px; }
@@ -629,12 +633,12 @@
 <div id="imgModal" class="img-modal" onclick="this.classList.remove('show')"><img id="imgModalPic" src="" alt="大图预览"/></div>
 <div id="fixConfirmModal" class="confirm-modal">
   <div class="confirm-card">
-    <h3><span>🛡️</span> 修改前用户确认 · 请核对即将应用的更改</h3>
-    <div class="confirm-sub" id="fixConfirmSub">CircuitGuard 遵循「修改前必须经用户确认」原则。你可以勾选或取消任意器件修改项，点击确认后才会在嘉立创原理图中原地修改并自动复验：</div>
+    <h3><span>🛡️</span> 修改前用户审核 · 请核对修改理由与方案</h3>
+    <div class="confirm-sub" id="fixConfirmSub">CircuitGuard 遵循「修改前必须经用户审核」原则。以下列出每项推荐修改的物理理由与目标方案，经你勾选审核通过后，Agent 将自动在嘉立创画布原地修改并复验：</div>
     <div class="confirm-list" id="fixConfirmList"></div>
     <div class="confirm-actions">
-      <button class="btn-ghost" onclick="closeFixConfirm()">取消（不做任何修改）</button>
-      <button class="btn-emerald" id="fixConfirmOkBtn" onclick="executeConfirmedFix()">✅ 确认并在嘉立创中修改</button>
+      <button class="btn-ghost" onclick="closeFixConfirm()">取消（暂不修改）</button>
+      <button class="btn-emerald" id="fixConfirmOkBtn" onclick="executeConfirmedFix()">✅ 审核通过 · 自动在嘉立创中修复</button>
     </div>
   </div>
 </div>
@@ -1104,6 +1108,7 @@ function _extractPatchesFromFindings(findings) {
       designator: f.location.designator,
       rule_id: f.rule_id,
       severity: f.severity,
+      reason: f.message || '',
       summary: f.fix.summary,
       lcsc: f.lcsc || null,
       properties: props,
@@ -1115,15 +1120,17 @@ function _extractPatchesFromFindings(findings) {
 function openFixConfirmModal(mode, patches, subtitle) {
   window._pendingFixMode = mode;
   window._pendingFixPatches = patches;
-  document.getElementById('fixConfirmSub').textContent = subtitle || 'CircuitGuard 遵循「修改前必须经用户确认」原则。你可以勾选或取消任意器件修改项，点击确认后才会在嘉立创原理图中原地修改并自动复验：';
+  document.getElementById('fixConfirmSub').textContent = subtitle || 'CircuitGuard 遵循「修改前必须经用户审核」原则。以下列出每项推荐修改的理由与目标方案，审核通过后 Agent 将自动在嘉立创画布原地修改并复验：';
   const listEl = document.getElementById('fixConfirmList');
   listEl.innerHTML = patches.map((pt, idx) => {
-    const lcscTag = pt.lcsc ? ` · 推荐立创料号 ${pt.lcsc.lcsc_id}` : '';
+    const lcscTag = pt.lcsc ? ` · 立创基础库 ${pt.lcsc.lcsc_id}` : '';
+    const reasonHtml = pt.reason ? `<div style="font-size:12.5px;color:#dbeafe;margin-top:4px;line-height:1.5">📌 修改理由：${pt.reason}</div>` : '';
     return `<label class="confirm-item">
       <input type="checkbox" class="fix-confirm-cb" data-idx="${idx}" checked/>
       <div>
-        <div style="font-size:14px;font-weight:700"><span class="badge ${pt.severity}">${pt.severity}</span> &nbsp;<code>${pt.designator}</code> · ${pt.rule_id}</div>
-        <div style="font-size:13.5px;color:#6ee7b7;margin-top:4px">拟修改：${pt.summary}${lcscTag}</div>
+        <div style="font-size:14.5px;font-weight:700"><span class="badge ${pt.severity}">${pt.severity}</span> &nbsp;<code>${pt.designator}</code> · ${pt.rule_id}</div>
+        ${reasonHtml}
+        <div style="font-size:13.5px;color:#5eead4;font-weight:700;margin-top:4px">🛠️ 推荐修改：${pt.summary}${lcscTag}</div>
       </div>
     </label>`;
   }).join('');
@@ -1460,44 +1467,66 @@ init().then(() => {
     const navs = document.querySelectorAll('.nav-item');
     (async () => {
       await sleep(2200);
-      // 1. Real 294-component 4-layer pre-tapeout board audit (4 findings, score 70) + live zoom to faulty C1 in JLCEDA!
+      // 1. Before Fix: Audit real 294-comp 4-layer board -> detect 4 issues (score 70) + zoom to faulty C1 & show native guidance toast inside JLCEDA!
       quickDemo('SmartBadge-Rev4-PreTapeout', false);
-      await sleep(2600);
-      locateOnCanvas('C1');
-      await sleep(5000);
-      // 2. Real in-JLCEDA transactional auto-fix (4->2) + live canvas modify C1 & R3, then jump focus to fixed R3!
-      quickDemo('SmartBadge-Rev4-PreTapeout', true);
-      await sleep(6000);
-      locateOnCanvas('R3');
+      await sleep(2400);
+      fetch('/api/eda-guide', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          designator: 'C1',
+          message: '【CircuitGuard 操作指引】C1 (5V轨) 当前耐压6.3V低于1.5×降额(需≥7.5V)，建议升级至10V/16V(立创C45783)；请在右侧审核确认后自动修复！',
+          msg_type: 'warn',
+          timer: 9
+        })
+      }).catch(() => {});
+      await sleep(5500);
+
+      // 2. Agent Visual + Multimodal Q&A Advice: Auto-hide capture JLCEDA schematic -> SiliconFlow Qwen3-VL streaming visual advice (text + LCSC cards + SVG)
+      await captureAndAsk();
+      await sleep(2200);
+      await sendChat();
+      await sleep(13000);
+
+      // 3. Human-in-the-Loop Pre-Fix User Approval Modal (with clear reasons & checkboxes!)
+      switchTab('workbench', navs[0]);
+      await sleep(800);
+      await requestFixWithConfirm();
+      await sleep(5500);
+
+      // 4. User Approves -> Agent auto-fixes in JLCEDA canvas (C1 & R3), jumps focus to fixed R3 + native JLCEDA success toast + dual SVG diff
+      executeConfirmedFix();
+      await sleep(6500);
+      fetch('/api/eda-guide', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          designator: 'R3',
+          message: '【CircuitGuard 已自动修复】R3 已从 100kΩ 修正为 4.7kΩ(立创C23162)，C1 已升级为 10V(立创C45783) 并自动保存！',
+          msg_type: 'success',
+          timer: 7
+        })
+      }).catch(() => {});
       await sleep(4500);
-      // 3. Zoom back to full schematic & re-audit the SAME fixed board -> 90 GREEN score (0 errors)!
+
+      // 5. Zoom back to full schematic & re-audit -> 90 GREEN score (0 errors)!
       fetch('/api/eda-focus', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ designator: 'ALL' }) }).catch(() => {});
       quickDemo('SmartBadge-Rev4-PreTapeout', false);
-      await sleep(7500);
-      // 4. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
+      await sleep(6500);
+
+      // 6. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
       const sel = document.getElementById('caseSelect');
       const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
       if (badgeOpt) { sel.value = badgeOpt.value; document.getElementById('targetInput').value = badgeOpt.value; syncWhatIfTarget(); }
       switchTab('whatif', navs[2]);
       await sleep(800);
       applyWiPreset('5V', 24);
-      await sleep(7000);
-      // 5. Auto-hide screenshot capture -> restore -> multimodal Vision Q&A with visual SVG + LCSC cards
-      await captureAndAsk();
-      await sleep(2200);
-      await sendChat();
-      await sleep(15000);
-      // 6. Verify real one-click open in JLCEDA Pro (green success toast, zero misleading error)
-      switchTab('workbench', navs[0]);
-      await sleep(800);
-      await openInEda();
-      await sleep(2800);
+      await sleep(6500);
+
       // 7. Multi-model benchmark scoreboard (4 official direct vendors 100% PASS)
       switchTab('bench', navs[4]);
-      await sleep(5500);
+      await sleep(5000);
       // 8. 21 deterministic electrical safety rules (R01-R21)
       switchTab('rules', navs[3]);
-      await sleep(5000);
+      await sleep(4500);
     })();
   }
 });
