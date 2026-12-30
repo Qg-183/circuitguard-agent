@@ -707,16 +707,66 @@ def api_set_window_pin(req: WindowPinRequest) -> dict[str, Any]:
     return {"ok": True, "pinned": _WINDOW_PINNED, "windows": count}
 
 
+def _run_live_eda_js(js_body: str, args_payload: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """Execute inline JS safely against the currently open visible JLCEDA Pro desktop session."""
+    import tempfile
+
+    bridge = EdaBridge()
+    sessions = bridge.session_list().value or []
+    alive = next((s for s in sessions if isinstance(s, dict) and s.get("status") == "alive"), None)
+    if not alive or not alive.get("sessionId"):
+        return {"ok": False, "error": "未检测到正在运行的嘉立创EDA画布会话"}
+    sid = str(alive["sessionId"])
+    tmp_dir = Path("runs") / ".eda_js_tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    header = f"const args = {json.dumps(args_payload or {}, ensure_ascii=False)};\n"
+    with tempfile.NamedTemporaryFile("w", suffix=".js", dir=tmp_dir, delete=False, encoding="utf-8") as tf:
+        tf.write(header + js_body)
+        js_file = Path(tf.name)
+    try:
+        resp = bridge._run_json(["invoke", "--session", sid, "--code-file", js_file.resolve().as_posix()], tag="live_canvas", timeout=20.0)
+        return {"ok": resp.ok, "value": resp.value, "error": resp.error}
+    finally:
+        js_file.unlink(missing_ok=True)
+
+
+class FocusDesignatorRequest(BaseModel):
+    designator: Optional[str] = None  # None or "ALL" zooms to full schematic
+
+
+@app.post("/api/eda-focus")
+def api_eda_focus(req: FocusDesignatorRequest) -> dict[str, Any]:
+    """Highlight and zoom to a specific component (e.g. C1, R3) or full schematic inside JLCEDA Pro."""
+    try:
+        des = (req.designator or "").strip().upper()
+        if not des or des == "ALL":
+            js = (
+                "await eda.dmt_Project.waitForReady();\n"
+                "try { await eda.sch_SelectControl.clearSelected(); } catch (_) {}\n"
+                "try { await eda.dmt_EditorControl.zoomToAllPrimitives(); } catch (_) {}\n"
+                "return { mode: 'all' };\n"
+            )
+            return _run_live_eda_js(js)
+        js = (
+            "await eda.dmt_Project.waitForReady();\n"
+            "const comps = (await eda.sch_PrimitiveComponent.getAll()) || [];\n"
+            "const c = comps.find(x => String(x.getState_Designator ? x.getState_Designator() : x.designator || '').trim().toUpperCase() === args.designator);\n"
+            "if (!c) return { found: false, designator: args.designator };\n"
+            "const pid = c.getState_PrimitiveId ? c.getState_PrimitiveId() : c.primitiveId;\n"
+            "try { await eda.sch_SelectControl.clearSelected(); } catch (_) {}\n"
+            "await eda.sch_SelectControl.doSelectPrimitives([pid]);\n"
+            "await eda.dmt_EditorControl.zoomToSelectedPrimitives();\n"
+            "return { found: true, designator: args.designator, pid };\n"
+        )
+        return _run_live_eda_js(js, {"designator": des})
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+
+
 @app.post("/api/sync-eda-canvas")
 def api_sync_eda_canvas(req: SyncCanvasRequest) -> dict[str, Any]:
     """Push fixed component properties live into the open JLCEDA Pro canvas, save, and zoom to focus."""
     try:
-        bridge = EdaBridge()
-        sessions = bridge.session_list().value or []
-        alive = next((s for s in sessions if isinstance(s, dict) and s.get("status") == "alive"), None)
-        if not alive or not alive.get("sessionId"):
-            return {"ok": False, "error": "未检测到正在运行的嘉立创EDA画布会话"}
-        sid = str(alive["sessionId"])
         js_code = (
             "await eda.dmt_Project.waitForReady();\n"
             "const comps = (await eda.sch_PrimitiveComponent.getAll()) || [];\n"
@@ -741,8 +791,7 @@ def api_sync_eda_canvas(req: SyncCanvasRequest) -> dict[str, Any]:
             "try { await eda.sch_Document.save(); } catch (_) {}\n"
             "return { updated, focused: Boolean(focusId) };\n"
         )
-        resp = bridge.invoke_js(sid, js_code, args={"updates": req.updates, "focus_designator": req.focus_designator})
-        return {"ok": resp.ok, "value": resp.value, "error": resp.error}
+        return _run_live_eda_js(js_code, {"updates": req.updates, "focus_designator": req.focus_designator})
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
 

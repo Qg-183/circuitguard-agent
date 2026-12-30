@@ -924,8 +924,8 @@ async function runAgent(autoFix) {
       const lcscHtml = f.lcsc
         ? `<a class="lcsc-chip" href="${f.lcsc.url}" target="_blank" title="前往立创商城查看该推荐料号">🛒 立创推荐 ${f.lcsc.lcsc_id} · ${f.lcsc.spec}</a>`
         : '';
-      const locateBtn = (window._inJlcHost && des)
-        ? `<button class="btn-ghost btn-sm" style="padding:3px 9px;font-size:11px" onclick="locateOnCanvas('${des}')">🎯 画布定位 ${des}</button>`
+      const locateBtn = des
+        ? `<button class="btn-ghost btn-sm" style="padding:3px 9px;font-size:12px" onclick="locateOnCanvas('${des}')">🎯 嘉立创定位 ${des}</button>`
         : '';
       html += `<div class="finding-card ${f.severity}" data-sev="${f.severity}">
         <div class="finding-top">
@@ -1029,8 +1029,18 @@ function reviewLiveCanvas() {
 }
 
 function locateOnCanvas(designator) {
-  if (!window._inJlcHost) return;
-  window.parent.postMessage({ type: 'cg:locate-component', designator }, '*');
+  if (window._inJlcHost) {
+    window.parent.postMessage({ type: 'cg:locate-component', designator }, '*');
+    return;
+  }
+  fetch('/api/eda-focus', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ designator })
+  }).then(r => r.json()).then(d => {
+    if (d && d.ok && d.value && d.value.found) {
+      showToast(`🎯 已在嘉立创画布高亮并放大定位：${designator}`, 'ok');
+    }
+  }).catch(() => {});
 }
 
 function renderRunResult(data) {
@@ -1249,16 +1259,21 @@ init().then(() => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const navs = document.querySelectorAll('.nav-item');
     (async () => {
-      await sleep(2500);
-      // 1. Real 294-component 4-layer pre-tapeout board audit (4 findings, score 70)
+      await sleep(2200);
+      // 1. Real 294-component 4-layer pre-tapeout board audit (4 findings, score 70) + live zoom to faulty C1 in JLCEDA!
+      quickDemo('SmartBadge-Rev4-PreTapeout', false);
+      await sleep(2600);
+      locateOnCanvas('C1');
+      await sleep(5000);
+      // 2. Real in-JLCEDA transactional auto-fix (4->2) + live canvas modify C1 & R3, then jump focus to fixed R3!
+      quickDemo('SmartBadge-Rev4-PreTapeout', true);
+      await sleep(6000);
+      locateOnCanvas('R3');
+      await sleep(4500);
+      // 3. Zoom back to full schematic & re-audit the SAME fixed board -> 90 GREEN score (0 errors)!
+      fetch('/api/eda-focus', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ designator: 'ALL' }) }).catch(() => {});
       quickDemo('SmartBadge-Rev4-PreTapeout', false);
       await sleep(7500);
-      // 2. Real in-JLCEDA transactional auto-fix on the 4-layer board (4->2) + live JLCEDA canvas modify & zoom to C1!
-      quickDemo('SmartBadge-Rev4-PreTapeout', true);
-      await sleep(10500);
-      // 3. Re-audit the SAME fixed board to prove the clean result (score jumps 70 -> 90, 0 errors!)
-      quickDemo('SmartBadge-Rev4-PreTapeout', false);
-      await sleep(8000);
       // 4. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
       const sel = document.getElementById('caseSelect');
       const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
