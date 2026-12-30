@@ -12,9 +12,10 @@
   - 新增 `ModelAdapter.chat_vision()` 多模态看图识电路能力（自动路由 Qwen-VL / GLM-4V）并在回复中同步输出**结构化立创替料建议卡片 + 故障高亮 SVG 拓扑图**；
   - 新增 `POST /api/chat` 与工作台「AI 硬件副驾驶」Tab，自动注入当前电路器件、电源树与规则结论上下文，支持多模型问答与零依赖离线降级；
   - 新增 `circuitguard/knowledge/lcsc_catalog.py`，为缺陷自动匹配立创商城 SMT 基础库料号（LCSC ID）与直达链接，并在 `findings.csv` 中自动生成《打板前整改替料 BOM》；
-- **Web Studio 专属 3D 图形化按钮与视觉升级**：
-  - 定制 5 枚暗黑镀金微电路风格 3D 玻璃质感图标（`brand_shield.png`、`btn_audit.png`、`btn_fix.png`、`btn_whatif.png`、`btn_copilot.png`），全面替换纯文字按钮为图文分离的高级图形化动作按键与极细发光 SVG 工具栏图标，并同步升级 `.eext` 插件 3D 盾牌 Logo；
-  - 新增 `?embed=1` 紧凑小窗模式、`/api/health` 极速探测、`CORSMiddleware`、首屏并行提速 100x、内置演示样例自动沙箱保护、`GET /api/bench/latest` 成绩单自动渲染、What-If 一键预设与深色 Toast 提示；单元测试扩展至 **44 项全绿**。
+- **Web Studio 专属 PCB 电路图片按钮、流式布局与窗口置顶固定**：
+  - 生成 16 枚富含 PCB 铜箔 45° 走线、沉金过孔与芯片金手指且内置锐利中文文字的 SVG 电路板图片按钮（`build_button_assets.py`），并显式修复 Windows `.svg` MIME 类型（`image/svg+xml`）；
+  - 全面切换为 `auto-fit + minmax + clamp` 全流式自适应重排布局，支持小窗口任意拖拽无横向裁切；
+  - 新增 Windows 原生窗口置顶固定（`GET/POST /api/window-pin` + 右上角图钉按钮 📌 + `start_mini_window.bat` 默认自动置顶），操作嘉立创画布时 Agent 窗口不再被遮挡消失；单元测试扩展至 **46 项全绿**。
 
 ## v0.1.0（2026-12-27）
 
