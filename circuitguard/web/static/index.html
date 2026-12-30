@@ -315,6 +315,26 @@
   }
   .img-modal.show { display: flex; }
   .img-modal img { max-width: 94vw; max-height: 90vh; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+  .confirm-modal {
+    position: fixed; inset: 0; z-index: 10001; background: rgba(2, 6, 23, 0.82); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .confirm-modal.show { display: flex; }
+  .confirm-card {
+    width: min(640px, 95vw); max-height: 86vh; overflow-y: auto;
+    background: #0c1428; border: 1px solid rgba(52, 211, 153, 0.42); border-radius: 16px;
+    padding: 22px 24px; box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+  }
+  .confirm-card h3 { margin: 0 0 8px; font-size: 18px; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+  .confirm-sub { font-size: 13.5px; color: var(--text-2); margin-bottom: 14px; line-height: 1.6; }
+  .confirm-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+  .confirm-item {
+    display: flex; align-items: flex-start; gap: 11px; padding: 11px 13px; border-radius: 11px;
+    background: rgba(5, 8, 17, 0.78); border: 1px solid var(--border); cursor: pointer;
+  }
+  .confirm-item:hover { border-color: rgba(34, 211, 238, 0.45); }
+  .confirm-item input { margin-top: 4px; width: 16px; height: 16px; accent-color: #10b981; cursor: pointer; }
+  .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.55; table-layout: auto; }
   th, td { border-bottom: 1px solid var(--border); padding: 10px 10px; text-align: left; vertical-align: top; word-break: break-word; }
@@ -455,7 +475,7 @@
           <button class="pcb-img-btn" onclick="runAgent(false)" title="只读执行 21 条电气规则与可选 LLM 语义审查">
             <img src="/static/assets/buttons/btn_scan.svg" alt="扫描体检"/>
           </button>
-          <button class="pcb-img-btn" onclick="runAgent(true)" title="自动修复缺陷、双屏障复验并输出前后拓扑对比">
+          <button class="pcb-img-btn" onclick="requestFixWithConfirm()" title="先预览待修改器件清单，经你逐项确认后再在嘉立创中原地修复">
             <img src="/static/assets/buttons/btn_fix.svg" alt="一键修复"/>
           </button>
           <button class="pcb-img-btn" onclick="quickWhatIf()" title="模拟电源轨升压冲击并预测击穿/过热器件">
@@ -588,6 +608,17 @@
 
 <div id="toast" class="toast"></div>
 <div id="imgModal" class="img-modal" onclick="this.classList.remove('show')"><img id="imgModalPic" src="" alt="大图预览"/></div>
+<div id="fixConfirmModal" class="confirm-modal">
+  <div class="confirm-card">
+    <h3><span>🛡️</span> 修改前用户确认 · 请核对即将应用的更改</h3>
+    <div class="confirm-sub" id="fixConfirmSub">CircuitGuard 遵循「修改前必须经用户确认」原则。你可以勾选或取消任意器件修改项，点击确认后才会在嘉立创原理图中原地修改并自动复验：</div>
+    <div class="confirm-list" id="fixConfirmList"></div>
+    <div class="confirm-actions">
+      <button class="btn-ghost" onclick="closeFixConfirm()">取消（不做任何修改）</button>
+      <button class="btn-emerald" id="fixConfirmOkBtn" onclick="executeConfirmedFix()">✅ 确认并在嘉立创中修改</button>
+    </div>
+  </div>
+</div>
 <script>
 function openImgModal(src) {
   if (!src) return;
@@ -1019,8 +1050,119 @@ window.addEventListener('message', async (ev) => {
   } else if (msg.type === 'cg:located') {
     if (msg.ok) showToast(`🎯 已在嘉立创画布高亮并居中定位：${msg.designator}`, 'ok');
     else showToast('⚠️ 画布定位失败：' + (msg.error || '未找到器件'), 'err');
+  } else if (msg.type === 'cg:fixes-applied') {
+    if (msg.ok) {
+      showToast(`✅ 已在嘉立创画布原地修改并保存：${(msg.updated || []).join('、')}，正在自动二次复验...`, 'ok');
+      setTimeout(() => reviewLiveCanvas(), 600);
+    } else {
+      showToast('⚠️ 嘉立创画布修改未完成：' + (msg.error || '请检查当前原理图是否可编辑'), 'err');
+    }
   }
 });
+
+// ---- Human-in-the-Loop Pre-Fix User Confirmation Flow ----
+window._pendingFixMode = 'file'; // 'file' | 'live_canvas'
+window._pendingFixPatches = [];
+
+function _extractPatchesFromFindings(findings) {
+  const patches = [];
+  for (const f of (findings || [])) {
+    if (!f.fix || !f.location || !f.location.designator) continue;
+    const p = (f.fix.patch && (f.fix.patch.params || f.fix.patch)) || {};
+    const props = {};
+    if (p.value || p.new_value) {
+      const nv = String(p.value || p.new_value);
+      if (nv.includes(' ') && /V$/i.test(nv)) {
+        const parts = nv.split(/\s+/);
+        props['Value'] = parts[0];
+        props['Voltage Rating'] = parts[1];
+      } else {
+        props['Value'] = nv;
+      }
+    }
+    if (p.voltage) props['Voltage Rating'] = String(p.voltage);
+    patches.push({
+      designator: f.location.designator,
+      rule_id: f.rule_id,
+      severity: f.severity,
+      summary: f.fix.summary,
+      lcsc: f.lcsc || null,
+      properties: props,
+    });
+  }
+  return patches;
+}
+
+function openFixConfirmModal(mode, patches, subtitle) {
+  window._pendingFixMode = mode;
+  window._pendingFixPatches = patches;
+  document.getElementById('fixConfirmSub').textContent = subtitle || 'CircuitGuard 遵循「修改前必须经用户确认」原则。你可以勾选或取消任意器件修改项，点击确认后才会在嘉立创原理图中原地修改并自动复验：';
+  const listEl = document.getElementById('fixConfirmList');
+  listEl.innerHTML = patches.map((pt, idx) => {
+    const lcscTag = pt.lcsc ? ` · 推荐立创料号 ${pt.lcsc.lcsc_id}` : '';
+    return `<label class="confirm-item">
+      <input type="checkbox" class="fix-confirm-cb" data-idx="${idx}" checked/>
+      <div>
+        <div style="font-size:14px;font-weight:700"><span class="badge ${pt.severity}">${pt.severity}</span> &nbsp;<code>${pt.designator}</code> · ${pt.rule_id}</div>
+        <div style="font-size:13.5px;color:#6ee7b7;margin-top:4px">拟修改：${pt.summary}${lcscTag}</div>
+      </div>
+    </label>`;
+  }).join('');
+  document.getElementById('fixConfirmModal').classList.add('show');
+}
+
+function closeFixConfirm() {
+  document.getElementById('fixConfirmModal').classList.remove('show');
+}
+
+async function requestFixWithConfirm() {
+  const target = document.getElementById('targetInput').value.trim();
+  if (!target) { showToast('请先选择或输入需要修复的工程路径', 'err'); return; }
+  showToast('🔍 正在生成待修改确认清单...', 'ok');
+  const enableLlm = document.getElementById('llmCheck').checked;
+  const model = document.getElementById('modelSelect').value || null;
+  try {
+    const res = await fetch('/api/run', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ target, auto_fix: false, enable_llm: enableLlm, model })
+    });
+    const d = await res.json();
+    if (!res.ok) { showToast('预检失败：' + JSON.stringify(d), 'err'); return; }
+    const patches = _extractPatchesFromFindings(d.findings);
+    if (!patches.length) {
+      showToast('🎉 当前工程没有需要自动修改的器件项！', 'ok');
+      return;
+    }
+    openFixConfirmModal('file', patches, `即将对工程 ${target.split(/[\\/]/).pop()} 的以下 ${patches.length} 处器件执行原地修改并同步嘉立创画布，请勾选确认：`);
+  } catch (e) {
+    showToast('预检请求失败：' + String(e), 'err');
+  }
+}
+
+function requestLiveCanvasFixWithConfirm() {
+  const patches = window._lastLiveFixPatches || [];
+  if (!patches.length) { showToast('当前画布没有可自动修改的器件项', 'ok'); return; }
+  openFixConfirmModal('live_canvas', patches, `即将直接在嘉立创 EDA 当前打开的原理图画布中修改以下 ${patches.length} 处器件并保存，请勾选确认：`);
+}
+
+function executeConfirmedFix() {
+  const selected = [];
+  document.querySelectorAll('.fix-confirm-cb:checked').forEach(cb => {
+    const idx = parseInt(cb.dataset.idx, 10);
+    if (!isNaN(idx) && window._pendingFixPatches[idx]) selected.push(window._pendingFixPatches[idx]);
+  });
+  closeFixConfirm();
+  if (!selected.length) {
+    showToast('未勾选任何修改项，已取消修改', 'ok');
+    return;
+  }
+  if (window._pendingFixMode === 'live_canvas' && window._inJlcHost) {
+    showToast(`🛠️ 正在嘉立创画布原地修改 ${selected.length} 处器件...`, 'ok');
+    window.parent.postMessage({ type: 'cg:apply-fixes', patches: selected }, '*');
+  } else {
+    runAgent(true);
+  }
+}
 
 function reviewLiveCanvas() {
   if (!window._inJlcHost) { showToast('请在嘉立创 EDA 扩展小窗口内使用画布实时体检', 'err'); return; }
@@ -1047,8 +1189,13 @@ function renderRunResult(data) {
   const rbox = document.getElementById('resultBox');
   const st = data.stats || {};
   const hl = data.health || { score: 100, verdict: '体检完成', level: 'ok' };
+  const livePatches = _extractPatchesFromFindings(data.findings || []);
+  window._lastLiveFixPatches = livePatches;
   const ringColor = hl.score >= 90 ? '#10b981' : (hl.score >= 60 ? '#f59e0b' : '#f43f5e');
   const dash = 283 - (283 * hl.score / 100);
+  const liveFixBtn = (window._inJlcHost && livePatches.length)
+    ? `<button class="btn-emerald btn-sm" onclick="requestLiveCanvasFixWithConfirm()">🛠️ 确认并在嘉立创画布原地修改 (${livePatches.length}项)</button>`
+    : '';
   let html = `<div class="card">
     <div class="score-hero">
       <div class="gauge">
@@ -1062,6 +1209,7 @@ function renderRunResult(data) {
         <div style="font-size:12px;color:var(--muted);margin-bottom:4px">嘉立创实时画布体检 · ${data.model_used}</div>
         <div style="font-size:18px;font-weight:800;margin-bottom:8px">${hl.verdict}</div>
         <div class="btn-row">
+          ${liveFixBtn}
           ${data.html_report_url ? `<a class="pill" href="${data.html_report_url}" target="_blank">📄 黑白打印报告</a>` : ''}
           ${data.csv_report_url ? `<a class="pill" href="${data.csv_report_url}" target="_blank">📥 导出整改替料 BOM (CSV)</a>` : ''}
         </div>
@@ -1254,7 +1402,11 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 }
 
 init().then(() => {
-  const demoMode = new URLSearchParams(location.search).get('demo');
+  const sp = new URLSearchParams(location.search);
+  if (sp.get('autoAudit') === '1' && window._inJlcHost) {
+    setTimeout(() => reviewLiveCanvas(), 600);
+  }
+  const demoMode = sp.get('demo');
   if (demoMode === '1' || demoMode === '2') {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const navs = document.querySelectorAll('.nav-item');

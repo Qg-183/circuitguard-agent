@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>CircuitGuard 芯盾 · AI 原理图审查与修复</title>
+<title>CircuitGuard 芯盾 v2.0 · AI 原理图审查与原地修复</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     background: #050811; color: #f8fafc;
-    font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
   }
   #appFrame {
     width: 100%; height: 100%; border: none; display: none; background: #050811;
@@ -23,34 +23,34 @@
       #050811;
   }
   .card {
-    max-width: 500px; width: 100%; background: rgba(16, 24, 43, 0.88);
-    border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 16px;
-    padding: 26px 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    max-width: 540px; width: 100%; background: rgba(16, 24, 43, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 16px;
+    padding: 28px 26px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
   }
-  .hdr { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .hdr { display: flex; align-items: center; gap: 13px; margin-bottom: 14px; }
   .logo {
-    width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0;
+    width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
     background: linear-gradient(135deg, #10b981, #06b6d4, #6366f1);
     display: grid; place-items: center; font-weight: 900; font-size: 16px; color: #fff;
   }
-  h2 { margin: 0; font-size: 17px; }
-  .sub { font-size: 12px; color: #34d399; margin-top: 2px; }
-  p { font-size: 13px; color: #94a3b8; line-height: 1.65; margin: 10px 0; }
+  h2 { margin: 0; font-size: 18px; }
+  .sub { font-size: 12.5px; color: #34d399; margin-top: 3px; }
+  p { font-size: 13.5px; color: #cbd5e1; line-height: 1.65; margin: 10px 0; }
   .cmd {
     background: #020617; border: 1px solid rgba(34, 211, 238, 0.3); border-radius: 9px;
-    padding: 10px 12px; font-family: Consolas, monospace; font-size: 12.5px; color: #67e8f9;
+    padding: 10px 12px; font-family: Consolas, monospace; font-size: 13px; color: #67e8f9;
     margin: 12px 0; word-break: break-all;
   }
   .row { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
   input {
-    flex: 1; min-width: 180px; background: #020617; color: #f8fafc;
-    border: 1px solid rgba(148,163,184,0.25); border-radius: 9px; padding: 9px 11px; font-size: 12.5px;
+    flex: 1; min-width: 200px; background: #020617; color: #f8fafc;
+    border: 1px solid rgba(148,163,184,0.28); border-radius: 9px; padding: 10px 12px; font-size: 13px;
   }
   button {
-    border: none; border-radius: 9px; padding: 9px 16px; font-size: 13px; font-weight: 700;
+    border: none; border-radius: 9px; padding: 10px 18px; font-size: 13.5px; font-weight: 700;
     cursor: pointer; background: linear-gradient(135deg, #10b981, #06b6d4); color: #fff;
   }
-  .status { font-size: 12px; color: #fbbf24; margin-top: 12px; }
+  .status { font-size: 12.5px; color: #fbbf24; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -59,25 +59,32 @@
       <div class="hdr">
         <div class="logo">CG</div>
         <div>
-          <h2>CircuitGuard 芯盾 · 内嵌工作台 v1.1</h2>
-          <div class="sub">正在连接本地 Agent 引擎（支持画布双向联动）...</div>
+          <h2>CircuitGuard 芯盾 · 嘉立创内嵌插件 v2.0</h2>
+          <div class="sub">可链接本地/局域网引擎 · 支持确认后直接原地修改画布</div>
         </div>
       </div>
-      <p>尚未检测到本地 CircuitGuard 服务。请先在电脑上双击项目文件夹中的 <b>start_web.bat</b>，或在终端运行：</p>
+      <p>请先启动本机 CircuitGuard 服务（双击项目目录 <b>start_web.bat</b> 或运行下方命令），也可以在下方填写局域网或自定义端口地址进行链接：</p>
       <div class="cmd">circuitguard web --port 8765</div>
-      <p>启动后本窗口将在 2 秒内自动加载，支持<b>一键体检当前画布</b>与<b>点击缺陷自动高亮定位器件</b>。</p>
+      <p>连通后自动载入工作台：支持<b>一键体检当前原理图</b>、<b>缺陷画布高亮定位</b>，以及<b>修改前逐项用户确认后直接在嘉立创中修改器件</b>。</p>
       <div class="row">
-        <input id="baseUrl" type="text" value="http://127.0.0.1:8765"/>
-        <button onclick="probe(true)">立即重连</button>
+        <input id="baseUrl" type="text" value="http://127.0.0.1:8765" placeholder="例如 http://127.0.0.1:8765"/>
+        <button onclick="saveAndProbe()">连接引擎</button>
       </div>
-      <div class="status" id="statusText">⏳ 正在探测 http://127.0.0.1:8765/api/health ...</div>
+      <div class="status" id="statusText">⏳ 正在探测本地 CircuitGuard 引擎...</div>
     </div>
   </div>
   <iframe id="appFrame" allow="clipboard-read; clipboard-write"></iframe>
 
 <script>
+  const STORAGE_KEY = 'cg_backend_base_url';
+  const autoAudit = new URLSearchParams(location.search).get('autoAudit') === '1';
   let timer = null;
   let connected = false;
+
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) document.getElementById('baseUrl').value = saved;
+  } catch (_) {}
 
   function _read(obj, getter, prop) {
     try {
@@ -91,6 +98,7 @@
     if (typeof eda === 'undefined' || !eda.sch_PrimitiveComponent) {
       return { ok: false, error: '当前页面未处于原理图编辑器或未注入 EDA API' };
     }
+    try { if (eda.dmt_Project && eda.dmt_Project.waitForReady) await eda.dmt_Project.waitForReady(); } catch (_) {}
     const rawComps = (await eda.sch_PrimitiveComponent.getAll()) || [];
     const components = [];
     for (const c of rawComps) {
@@ -100,7 +108,7 @@
       const other = _read(c, 'getState_OtherProperty', 'otherProperty') || {};
       const props = (other && typeof other === 'object') ? { ...other } : {};
       const val = String(props.Value || props.Resistance || props.Capacitance || props['值'] || name || '');
-      const fp = String(props.Footprint || props.Package || props['封装'] || '');
+      const fp = String(props.Footprint || props.Package || props['Supplier Footprint'] || props['封装'] || '');
       const lcsc = String(_read(c, 'getState_SupplierId', 'supplierId') || props['Supplier Part'] || props.LCSC || '');
       const mpn = String(_read(c, 'getState_ManufacturerId', 'manufacturerId') || props['Manufacturer Part'] || name || val);
       const pins = [];
@@ -157,6 +165,47 @@
     return { ok: true, designator: target, primitiveId: pid };
   }
 
+  async function applyConfirmedFixesOnCanvas(patches) {
+    if (typeof eda === 'undefined' || !eda.sch_PrimitiveComponent) {
+      return { ok: false, error: '当前页面未注入 EDA 画布修改 API' };
+    }
+    if (!Array.isArray(patches) || !patches.length) {
+      return { ok: false, error: '未选择任何需要应用的修改项' };
+    }
+    const rawComps = (await eda.sch_PrimitiveComponent.getAll()) || [];
+    const updated = [];
+    const skipped = [];
+    let focusPid = '';
+
+    for (const item of patches) {
+      const des = String(item.designator || '').trim().toUpperCase();
+      if (!des) continue;
+      const comp = rawComps.find(c => String(_read(c, 'getState_Designator', 'designator') || '').trim().toUpperCase() === des);
+      if (!comp) {
+        skipped.push(des);
+        continue;
+      }
+      const pid = String(_read(comp, 'getState_PrimitiveId', 'primitiveId') || '');
+      const oldProps = _read(comp, 'getState_OtherProperty', 'otherProperty') || {};
+      const merged = Object.assign({}, (oldProps && typeof oldProps === 'object') ? oldProps : {}, item.properties || {});
+      await eda.sch_PrimitiveComponent.modify(pid, { otherProperty: merged });
+      updated.push(des);
+      if (!focusPid) focusPid = pid;
+    }
+
+    if (focusPid) {
+      try { if (eda.sch_SelectControl) { await eda.sch_SelectControl.clearSelected(); await eda.sch_SelectControl.doSelectPrimitives([focusPid]); } } catch (_) {}
+      try { if (eda.dmt_EditorControl && eda.dmt_EditorControl.zoomToSelectedPrimitives) await eda.dmt_EditorControl.zoomToSelectedPrimitives(); } catch (_) {}
+    }
+    try { if (eda.sch_Document && eda.sch_Document.save) await eda.sch_Document.save(); } catch (_) {}
+    try {
+      if (eda.sys_Message && eda.sys_Message.showToastMessage && updated.length) {
+        eda.sys_Message.showToastMessage('CircuitGuard 已原地修改并保存：' + updated.join('、'), 'success');
+      }
+    } catch (_) {}
+    return { ok: updated.length > 0, updated, skipped };
+  }
+
   // Bidirectional postMessage bridge between JLCEDA host and embedded CircuitGuard Studio
   window.addEventListener('message', async (ev) => {
     const msg = ev.data || {};
@@ -165,7 +214,7 @@
     const reply = (payload) => frame.contentWindow.postMessage(payload, '*');
 
     if (msg.type === 'cg:ping') {
-      reply({ type: 'cg:host-ready', hasEda: typeof eda !== 'undefined' });
+      reply({ type: 'cg:host-ready', hasEda: typeof eda !== 'undefined', version: '2.0.0' });
     } else if (msg.type === 'cg:extract-live') {
       try {
         const res = await extractLiveCanvas();
@@ -180,14 +229,27 @@
       } catch (e) {
         reply({ type: 'cg:located', ok: false, error: String(e) });
       }
+    } else if (msg.type === 'cg:apply-fixes') {
+      try {
+        const res = await applyConfirmedFixesOnCanvas(msg.patches || []);
+        reply({ type: 'cg:fixes-applied', ...res });
+      } catch (e) {
+        reply({ type: 'cg:fixes-applied', ok: false, error: String(e) });
+      }
     }
   });
 
+  function saveAndProbe() {
+    const base = (document.getElementById('baseUrl').value || 'http://127.0.0.1:8765').trim().replace(/\/+$/, '');
+    try { localStorage.setItem(STORAGE_KEY, base); } catch (_) {}
+    probe(true);
+  }
+
   async function probe(manual) {
     if (connected) return;
-    const base = (document.getElementById('baseUrl').value || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+    const base = (document.getElementById('baseUrl').value || 'http://127.0.0.1:8765').trim().replace(/\/+$/, '');
     const st = document.getElementById('statusText');
-    if (manual) st.textContent = '🔄 正在重新连接 ' + base + ' ...';
+    if (manual) st.textContent = '🔄 正在连接 ' + base + ' ...';
     try {
       const ctrl = new AbortController();
       const tid = setTimeout(() => ctrl.abort(), 1800);
@@ -197,13 +259,13 @@
         connected = true;
         if (timer) clearInterval(timer);
         const frame = document.getElementById('appFrame');
-        frame.src = base + '/?embed=1&host=jlceda';
+        frame.src = base + '/?embed=1&host=jlceda' + (autoAudit ? '&autoAudit=1' : '');
         frame.style.display = 'block';
         document.getElementById('waitBox').style.display = 'none';
         return;
       }
     } catch (_) {}
-    st.textContent = '⏳ 等待本地服务启动（' + base + '），每 2.5 秒自动重试...';
+    st.textContent = '⏳ 等待 CircuitGuard 引擎启动（' + base + '），每 2.5 秒自动重连...';
   }
 
   probe(false);

@@ -55,6 +55,20 @@ def test_eext_package_integrity() -> None:
         iframe_html = zf.read("iframe/index.html").decode("utf-8")
         assert "/?embed=1" in iframe_html
         assert "/api/health" in iframe_html
+        assert "cg:apply-fixes" in iframe_html
+        assert "eda.sch_PrimitiveComponent.modify" in iframe_html
+        assert "cg_backend_base_url" in iframe_html
+        assert manifest["version"] == "2.0.0"
+
+
+def test_prefix_user_confirmation_modal_present() -> None:
+    client = TestClient(app)
+    resp = client.get("/?embed=1&host=jlceda")
+    assert resp.status_code == 200
+    assert "fixConfirmModal" in resp.text
+    assert "requestFixWithConfirm" in resp.text
+    assert "executeConfirmedFix" in resp.text
+    assert "cg:apply-fixes" in resp.text
 
 
 def test_builtin_case_autofix_uses_demo_sandbox() -> None:

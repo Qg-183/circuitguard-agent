@@ -4,9 +4,10 @@
 
 ## v0.2.0（2026-12-28 – 2026-12-29）
 
-- **嘉立创 EDA 原生内嵌小窗口双向画布联动（`.eext` v1.1.0）**：
-  - 升级 `extensions/circuitguard-panel.eext` 与 `POST /api/review-live-graph`：通过 `postMessage` + `eda.sch_PrimitiveComponent` / `eda.sch_SelectControl` / `eda.dmt_EditorControl.zoomToSelectedPrimitives`，支持在嘉立创编辑器内**一键体检当前画布**与**点击缺陷卡片自动高亮并居中定位故障器件**；
-  - 新增 `circuitguard app` 命令与 `start_mini_window.bat` 一键无地址栏桌面精简小窗启动器；
+- **嘉立创 EDA 原生可链接内嵌插件（`.eext` v2.0.0）与修改前用户确认闭环**：
+  - 升级 `extensions/circuitguard-panel.eext` 至 **v2.0.0**：新增顶部「一键体检当前原理图」快捷菜单、支持自定义链接任意本机/局域网后端地址并自动记忆、增强多版本 EDA API 适配容错；
+  - 新增 `cg:apply-fixes` 双向桥接与 `eda.sch_PrimitiveComponent.modify` + `eda.sch_Document.save()`，并在 Web 工作台新增 **「🛡️ 修改前逐项用户确认弹窗（#fixConfirmModal）」**——所有修改前均展示待改器件勾选清单，经用户确认后才在嘉立创画布原地改错并自动二次复验；
+  - 新增 `POST /api/eda-focus` 与 `POST /api/sync-eda-canvas`，独立小窗口同样支持一键在嘉立创画布放大高亮定位与实时改错；单元测试扩展至 **47 项全绿**。
 - **AI 硬件副驾驶多轮对话（`/api/chat`）、一键藏窗截屏看图与立创基础库替料 BOM**：
   - 新增 `POST /api/capture-screen` 自动最小化隐藏 CircuitGuard 小窗口 → 截取底层嘉立创原理图 → 自动弹回并将截图放入提问框（同时支持 `Ctrl+V` 粘贴截图与点击放大预览）；
   - 新增 `ModelAdapter.chat_vision()` 多模态看图识电路能力（自动路由 Qwen-VL / GLM-4V）并在回复中同步输出**结构化立创替料建议卡片 + 故障高亮 SVG 拓扑图**；
