@@ -1154,10 +1154,10 @@ init().then(() => {
       await sleep(2500);
       // 1. Real 294-component 4-layer pre-tapeout board audit (200ms + 4 real findings + LCSC)
       quickDemo('SmartBadge-Rev4-PreTapeout', false);
-      await sleep(8500);
-      // 2. Buck + charger board one-click transactional auto-fix (3 -> 0 + dual SVG diff)
-      quickDemo('case1_power_buck_charger', true);
-      await sleep(9500);
+      await sleep(8000);
+      // 2. Real in-JLCEDA transactional auto-fix on the SAME 294-component 4-layer board (4 -> 2 + format validate + dual SVG diff!)
+      quickDemo('SmartBadge-Rev4-PreTapeout', true);
+      await sleep(11000);
       // 3. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
       const sel = document.getElementById('caseSelect');
       const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
