@@ -1026,24 +1026,26 @@ init().then(() => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const navs = document.querySelectorAll('.nav-item');
     (async () => {
-      await sleep(3000);
-      // 1. Real .eprj3 power board audit (19ms + LCSC badges)
-      quickDemo('eprj3_real_power', false);
-      await sleep(8000);
-      // 2. Buck + charger board one-click auto-fix (3 -> 0 + dual SVG diff)
+      await sleep(2500);
+      // 1. Real 294-component 4-layer pre-tapeout board audit (200ms + 4 real findings + LCSC)
+      quickDemo('SmartBadge-Rev4-PreTapeout', false);
+      await sleep(8500);
+      // 2. Buck + charger board one-click transactional auto-fix (3 -> 0 + dual SVG diff)
       quickDemo('case1_power_buck_charger', true);
       await sleep(9500);
-      // 3. Condition change: What-If 5V -> 24V stress propagation
-      quickWhatIf();
-      await sleep(8500);
-      // 4. AI Hardware Copilot live DeepSeek Q&A grounded in real .eprj3
+      // 3. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
       const sel = document.getElementById('caseSelect');
-      const powOpt = Array.from(sel.options).find(o => o.text.includes('eprj3_real_power'));
-      if (powOpt) { sel.value = powOpt.value; document.getElementById('targetInput').value = powOpt.value; }
+      const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
+      if (badgeOpt) { sel.value = badgeOpt.value; document.getElementById('targetInput').value = badgeOpt.value; syncWhatIfTarget(); }
+      switchTab('whatif', navs[2]);
+      await sleep(800);
+      applyWiPreset('5V', 24);
+      await sleep(8500);
+      // 4. AI Hardware Copilot live DeepSeek Q&A grounded in 294-comp 4-layer board
       switchTab('chat', navs[1]);
-      await sleep(1200);
-      askPreset('请用3句话说明 C1 和 R1 为什么会烧，并给出立创基础库替料料号。');
-      await sleep(11000);
+      await sleep(1000);
+      askPreset('请简洁总结这块 4 层板打板前最需要整改的 4 个问题，并给出 C1 和 R3 的立创基础库替料料号。');
+      await sleep(11500);
       // 5. Error handling demo: invalid path triggers graceful Toast (no crash)
       switchTab('workbench', navs[0]);
       await sleep(800);
