@@ -164,8 +164,18 @@
   .btn-ghost:hover { border-color: var(--cyan); }
   .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 8px; }
 
-  /* ---- Bespoke 3D Graphic Image Action Buttons (Fluid Auto-Reflow) ---- */
-  .img-btn-dock { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); gap: 11px; margin-top: 14px; }
+  /* ---- Bespoke PCB Circuit Graphic Image Buttons (Full Image with Crisp Text) ---- */
+  .img-btn-dock { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 12px; margin-top: 14px; }
+  .pcb-img-btn {
+    padding: 0; border: none; background: transparent; cursor: pointer; display: inline-flex;
+    align-items: center; justify-content: center; border-radius: 12px; line-height: 0;
+    transition: transform 0.18s ease, filter 0.18s ease;
+  }
+  .pcb-img-btn img { display: block; width: 100%; height: auto; max-width: 100%; border-radius: 11px; }
+  .pcb-img-btn:hover { transform: translateY(-2px) scale(1.015); filter: drop-shadow(0 8px 18px rgba(34, 211, 238, 0.32)) brightness(1.08); }
+  .pcb-img-btn:active { transform: translateY(0) scale(0.985); }
+  .pcb-img-btn.compact img { width: auto; height: 38px; max-width: 100%; }
+  .pcb-img-btn.tall img { width: auto; height: 42px; max-width: 100%; }
   .img-btn {
     position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 13px; min-width: 0;
     border-radius: 15px; background: linear-gradient(145deg, rgba(16,24,43,0.92), rgba(7,13,29,0.96));
@@ -438,21 +448,17 @@
           </label>
         </div>
         <div class="img-btn-dock">
-          <button class="img-btn cyan" onclick="runAgent(false)" title="只读执行 21 条电气规则与可选 LLM 语义审查">
-            <span class="img-btn-thumb"><img src="/static/assets/btn_audit.png" alt="扫描体检"/></span>
-            <span><div class="img-btn-title">扫描体检</div><div class="img-btn-sub">只读 · 19ms 诊断</div></span>
+          <button class="pcb-img-btn" onclick="runAgent(false)" title="只读执行 21 条电气规则与可选 LLM 语义审查">
+            <img src="/static/assets/buttons/btn_scan.svg" alt="扫描体检"/>
           </button>
-          <button class="img-btn emerald" onclick="runAgent(true)" title="自动修复缺陷、双屏障复验并输出前后拓扑对比">
-            <span class="img-btn-thumb"><img src="/static/assets/btn_fix.png" alt="一键修复"/></span>
-            <span><div class="img-btn-title">一键修复</div><div class="img-btn-sub">事务闭环 · 自动回滚</div></span>
+          <button class="pcb-img-btn" onclick="runAgent(true)" title="自动修复缺陷、双屏障复验并输出前后拓扑对比">
+            <img src="/static/assets/buttons/btn_fix.svg" alt="一键修复"/>
           </button>
-          <button class="img-btn gold" onclick="quickWhatIf()" title="模拟电源轨升压冲击并预测击穿/过热器件">
-            <span class="img-btn-thumb"><img src="/static/assets/btn_whatif.png" alt="升压推演"/></span>
-            <span><div class="img-btn-title">升压推演</div><div class="img-btn-sub">What-If 冲击预测</div></span>
+          <button class="pcb-img-btn" onclick="quickWhatIf()" title="模拟电源轨升压冲击并预测击穿/过热器件">
+            <img src="/static/assets/buttons/btn_whatif.svg" alt="升压推演"/>
           </button>
-          <button class="img-btn violet" onclick="switchTab('chat', document.querySelectorAll('.nav-item')[1])" title="打开 AI 硬件副驾驶，基于当前原理图多轮问答">
-            <span class="img-btn-thumb"><img src="/static/assets/btn_copilot.png" alt="AI 副驾驶"/></span>
-            <span><div class="img-btn-title">AI 副驾驶</div><div class="img-btn-sub">原理图问答 · 替料</div></span>
+          <button class="pcb-img-btn" onclick="switchTab('chat', document.querySelectorAll('.nav-item')[1])" title="打开 AI 硬件副驾驶，基于当前原理图多轮问答">
+            <img src="/static/assets/buttons/btn_copilot.svg" alt="AI 副驾驶"/>
           </button>
         </div>
       </div>
@@ -490,10 +496,10 @@
           <span style="font-size:12px;color:var(--muted)">自动注入真实器件位号、电源树与立创基础库料号上下文</span>
         </div>
         <div class="btn-row" style="margin-bottom:10px">
-          <button class="btn-ghost btn-sm" onclick="askPreset('当前板子最致命的风险是什么？为什么会烧板？')">🔥 为何会烧板？</button>
-          <button class="btn-ghost btn-sm" onclick="askPreset('请给我汇总一份立创商城基础库整改替料 BOM 清单（含 LCSC 料号）')">🛒 立创基础库替料清单</button>
-          <button class="btn-ghost btn-sm" onclick="askPreset('请帮我列一份该工程打板前的 5 项关键检查清单')">✅ 打板前检查清单</button>
-          <button class="btn-ghost btn-sm" onclick="askPreset('如果把主电源改高一档电压，最先击穿或过热的器件是哪几个？')">⚡ 升压耐受评估</button>
+          <button class="pcb-img-btn compact" onclick="askPreset('当前板子最致命的风险是什么？为什么会烧板？')"><img src="/static/assets/buttons/btn_ask_burn.svg" alt="为何会烧板？"/></button>
+          <button class="pcb-img-btn compact" onclick="askPreset('请给我汇总一份立创商城基础库整改替料 BOM 清单（含 LCSC 料号）')"><img src="/static/assets/buttons/btn_ask_bom.svg" alt="立创替料清单"/></button>
+          <button class="pcb-img-btn compact" onclick="askPreset('请帮我列一份该工程打板前的 5 项关键检查清单')"><img src="/static/assets/buttons/btn_ask_check.svg" alt="打板检查清单"/></button>
+          <button class="pcb-img-btn compact" onclick="askPreset('如果把主电源改高一档电压，最先击穿或过热的器件是哪几个？')"><img src="/static/assets/buttons/btn_ask_volt.svg" alt="升压耐受评估"/></button>
         </div>
         <div id="chatLog" class="chat-log">
           <div class="chat-msg bot"><div class="chat-meta">CircuitGuard 芯盾副驾驶 · 支持多模态看图 + 拓扑图解</div>你好！我已就绪。你可以直接点击左下角 <b>相机按钮</b>（自动隐藏本窗口截取底层嘉立创原理图后弹回），或按 <code>Ctrl+V</code> 粘贴原理图截图向我提问；我会自动结合真实电路拓扑、电源树与 21 条规则给出<b>图文并茂的整改建议与立创料号</b>。</div>
@@ -504,14 +510,14 @@
             <div style="font-size:13px;font-weight:700;color:#67e8f9">已附带原理图截图（点击缩略图可放大查看）</div>
             <div style="font-size:12px;color:var(--text-2)" id="chatImgInfo">发送时将自动调用视觉大模型 + 当前电路拓扑联合诊断</div>
           </div>
-          <button class="btn-ghost btn-sm" onclick="clearPendingImage()">移除图片</button>
+          <button class="pcb-img-btn compact" onclick="clearPendingImage()"><img src="/static/assets/buttons/btn_clear_img.svg" alt="移除图片"/></button>
         </div>
         <div style="display:flex;gap:10px;align-items:center">
           <button class="icon-tool-btn gold" style="width:42px;height:42px;flex-shrink:0" onclick="captureAndAsk()" title="自动隐藏本窗口截取嘉立创原理图，完成后自动弹回">
             <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
           </button>
           <input id="chatInput" type="text" placeholder="输入问题或按 Ctrl+V 粘贴截图，例如：帮我看看这张图里电源和电容有没有风险？" onkeydown="if(event.key==='Enter') sendChat()"/>
-          <button class="btn-emerald" style="height:42px;flex-shrink:0" onclick="sendChat()">发送</button>
+          <button class="pcb-img-btn tall" style="flex-shrink:0" onclick="sendChat()"><img src="/static/assets/buttons/btn_send_chat.svg" alt="发送提问"/></button>
         </div>
       </div>
     </section>
@@ -526,15 +532,15 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:9px 12px;border-radius:10px;background:rgba(5,8,17,0.7);border:1px solid var(--border);font-size:12.5px">
           <div>当前工程：<code id="wiTargetLabel" style="color:var(--cyan)">未选择</code></div>
           <div class="btn-row">
-            <button class="btn-ghost btn-sm" onclick="applyWiPreset('5V', 24)">5V → 24V</button>
-            <button class="btn-ghost btn-sm" onclick="applyWiPreset('12V', 24)">12V → 24V</button>
-            <button class="btn-ghost btn-sm" onclick="applyWiPreset('3V3', 5)">3V3 → 5V</button>
+            <button class="pcb-img-btn compact" onclick="applyWiPreset('5V', 24)"><img src="/static/assets/buttons/btn_preset_5_24.svg" alt="5V → 24V"/></button>
+            <button class="pcb-img-btn compact" onclick="applyWiPreset('12V', 24)"><img src="/static/assets/buttons/btn_preset_12_24.svg" alt="12V → 24V"/></button>
+            <button class="pcb-img-btn compact" onclick="applyWiPreset('3V3', 5)"><img src="/static/assets/buttons/btn_preset_3v3_5.svg" alt="3V3 → 5V"/></button>
           </div>
         </div>
         <div class="ctrl-grid">
           <input id="wiNet" type="text" value="5V" placeholder="目标电源网络名，如 5V 或 12V"/>
           <input id="wiVolt" type="text" value="24" placeholder="冲击目标电压 (V)，如 24"/>
-          <button class="btn-gold" onclick="runWhatIf()">⚡ 开始升压冲击推演</button>
+          <button class="pcb-img-btn tall" onclick="runWhatIf()"><img src="/static/assets/buttons/btn_run_whatif.svg" alt="开始升压推演"/></button>
         </div>
         <div id="whatifBox" style="color:var(--muted);font-size:13px">将基于当前选中的工程，把指定电源网络覆盖为目标电压并向下游传播重新核算。</div>
       </div>
@@ -556,7 +562,7 @@
       <div class="card">
         <div class="card-hdr">
           <h2><span>📊</span> 多模型并发横向评测（Benchmark）</h2>
-          <button class="btn-cyan btn-sm" onclick="runBench()">🚀 立即并发重跑 Benchmark</button>
+          <button class="pcb-img-btn compact" onclick="runBench()"><img src="/static/assets/buttons/btn_run_bench.svg" alt="并发重跑评测"/></button>
         </div>
         <div id="benchBox" style="color:var(--muted);font-size:13px">已实测通过 DeepSeek、阿里云通义千问、月之暗面 Kimi、智谱 AI 4 家官方直连厂商 + 硅基流动共 7 组模型（检出率 100% 13/13、修复率 100% 13/13）。点击右上角可随时并发复测。</div>
       </div>
@@ -567,7 +573,7 @@
       <div class="card">
         <div class="card-hdr">
           <h2><span>🧾</span> 历史运行记录与黑白打印版报告</h2>
-          <button class="btn-ghost btn-sm" onclick="refreshHistory()">刷新列表</button>
+          <button class="pcb-img-btn compact" onclick="refreshHistory()"><img src="/static/assets/buttons/btn_refresh_hist.svg" alt="刷新历史列表"/></button>
         </div>
         <div id="historyBox" style="color:var(--muted);font-size:13px">加载中...</div>
       </div>

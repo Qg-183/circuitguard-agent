@@ -89,3 +89,13 @@ def test_bespoke_graphic_button_assets_served() -> None:
         r = client.get(f"/static/assets/{asset}")
         assert r.status_code == 200
         assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    for btn_svg in (
+        "btn_scan.svg", "btn_fix.svg", "btn_whatif.svg", "btn_copilot.svg",
+        "btn_run_whatif.svg", "btn_send_chat.svg", "btn_run_bench.svg", "btn_refresh_hist.svg",
+        "btn_clear_img.svg", "btn_preset_5_24.svg", "btn_preset_12_24.svg", "btn_preset_3v3_5.svg",
+        "btn_ask_burn.svg", "btn_ask_bom.svg", "btn_ask_check.svg", "btn_ask_volt.svg",
+    ):
+        r = client.get(f"/static/assets/buttons/{btn_svg}")
+        assert r.status_code == 200
+        assert "<svg" in r.text and "<text" in r.text
