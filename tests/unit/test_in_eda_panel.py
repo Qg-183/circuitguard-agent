@@ -100,3 +100,13 @@ def test_bespoke_graphic_button_assets_served() -> None:
         assert r.status_code == 200
         assert r.headers.get("content-type", "").startswith("image/svg+xml")
         assert "<svg" in r.text and "<text" in r.text
+
+
+def test_window_pin_toggle_endpoint() -> None:
+    client = TestClient(app)
+    r1 = client.post("/api/window-pin", json={"pinned": True})
+    assert r1.status_code == 200 and r1.json()["pinned"] is True
+    r2 = client.get("/api/window-pin")
+    assert r2.status_code == 200 and r2.json()["pinned"] is True
+    r3 = client.post("/api/window-pin", json={"pinned": False})
+    assert r3.status_code == 200 and r3.json()["pinned"] is False

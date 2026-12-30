@@ -118,6 +118,30 @@ class ChatRequest(BaseModel):
     model: Optional[str] = None
 
 
+class WindowPinRequest(BaseModel):
+    pinned: bool
+
+
+_WINDOW_PINNED: bool = False
+
+
+def set_circuitguard_window_topmost(pinned: bool) -> int:
+    """Set or unset HWND_TOPMOST on all visible CircuitGuard windows on Windows."""
+    global _WINDOW_PINNED
+    _WINDOW_PINNED = bool(pinned)
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    hwnd_insert = -1 if pinned else -2  # HWND_TOPMOST / HWND_NOTOPMOST
+    swp_flags = 0x0001 | 0x0002 | 0x0040  # SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+    hwnds = _find_circuitguard_windows()
+    for h in hwnds:
+        user32.SetWindowPos(h, hwnd_insert, 0, 0, 0, 0, swp_flags)
+    return len(hwnds)
+
+
 def _compute_health_score(findings: list[dict[str, Any]]) -> dict[str, Any]:
     crit = sum(1 for f in findings if f.get("severity") == "致命")
     err = sum(1 for f in findings if f.get("severity") == "错误")
@@ -650,6 +674,8 @@ def api_capture_screen() -> dict[str, Any]:
             for h in hidden_hwnds:
                 user32.ShowWindow(h, 9)  # SW_RESTORE
                 user32.SetForegroundWindow(h)
+            if _WINDOW_PINNED:
+                set_circuitguard_window_topmost(True)
 
     if not ok or not out_path.exists():
         return {"ok": False, "error": "截屏失败，请检查屏幕权限或使用 Ctrl+V 粘贴截图"}
@@ -663,6 +689,17 @@ def api_capture_screen() -> dict[str, Any]:
         "image_base64": f"data:image/jpeg;base64,{b64}",
         "bytes": len(raw_bytes),
     }
+
+
+@app.get("/api/window-pin")
+def api_get_window_pin() -> dict[str, Any]:
+    return {"ok": True, "pinned": _WINDOW_PINNED}
+
+
+@app.post("/api/window-pin")
+def api_set_window_pin(req: WindowPinRequest) -> dict[str, Any]:
+    count = set_circuitguard_window_topmost(req.pinned)
+    return {"ok": True, "pinned": _WINDOW_PINNED, "windows": count}
 
 
 @app.get("/api/captures/{filename}")

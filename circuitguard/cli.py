@@ -228,6 +228,13 @@ def mini_app(
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
+            # Auto-pin mini-window on top so clicking JLCEDA canvas never hides CircuitGuard
+            from circuitguard.web.app import set_circuitguard_window_topmost
+
+            for _ in range(25):
+                time.sleep(0.3)
+                if set_circuitguard_window_topmost(True) > 0:
+                    break
         else:
             webbrowser.open(url)
 

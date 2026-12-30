@@ -209,6 +209,7 @@
   }
   .icon-tool-btn:hover { border-color: var(--cyan); color: #fff; background: rgba(34,211,238,0.14); transform: translateY(-1px); }
   .icon-tool-btn.gold { border-color: rgba(245,158,11,0.5); color: #fcd34d; background: rgba(245,158,11,0.14); }
+  .icon-tool-btn.pinned { border-color: rgba(16,185,129,0.7); color: #34d399; background: rgba(16,185,129,0.2); box-shadow: 0 0 12px rgba(16,185,129,0.28); }
   .icon-tool-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .nav-ico { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
   .nav-left { display: inline-flex; align-items: center; gap: 9px; }
@@ -418,6 +419,9 @@
         <div class="card-hdr">
           <h2><span>⚡</span> 原理图双核审查与事务化修复台</h2>
           <div class="btn-row">
+            <button id="pinWinBtn" class="icon-tool-btn" onclick="toggleWindowPin()" title="固定窗口置顶（操作嘉立创时本窗口不会消失）">
+              <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+            </button>
             <button id="liveCanvasBtn" class="icon-tool-btn gold" style="display:none" onclick="reviewLiveCanvas()" title="一键体检嘉立创当前画布">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
             </button>
@@ -675,6 +679,31 @@ async function pickLocalFile() {
   if (r.ok && r.path) document.getElementById('targetInput').value = r.path;
 }
 
+let _isWindowPinned = false;
+function _renderPinBtn() {
+  const b = document.getElementById('pinWinBtn');
+  if (!b) return;
+  b.classList.toggle('pinned', _isWindowPinned);
+  b.title = _isWindowPinned ? '已固定置顶（点击取消置顶）' : '固定窗口置顶（操作嘉立创时本窗口不会消失）';
+}
+async function toggleWindowPin() {
+  const next = !_isWindowPinned;
+  try {
+    const r = await fetch('/api/window-pin', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ pinned: next })
+    });
+    const d = await r.json();
+    if (r.ok && d.ok) {
+      _isWindowPinned = Boolean(d.pinned);
+      _renderPinBtn();
+      showToast(_isWindowPinned ? '📌 已固定窗口置顶：操作嘉立创时本窗口不会消失' : '已取消窗口置顶', 'ok');
+    }
+  } catch (e) {
+    showToast('置顶切换失败：' + String(e), 'err');
+  }
+}
+
 async function openInEda() {
   const target = document.getElementById('targetInput').value.trim();
   const r = await fetch('/api/open-in-eda', {
@@ -765,6 +794,9 @@ async function init() {
   loadRules();
   refreshHistory();
   loadLatestBench();
+  fetch('/api/window-pin').then(r => r.json()).then(d => {
+    if (d && d.ok) { _isWindowPinned = Boolean(d.pinned); _renderPinBtn(); }
+  }).catch(() => {});
 }
 
 async function runWhatIf() {
