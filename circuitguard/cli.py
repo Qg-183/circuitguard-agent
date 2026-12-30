@@ -190,8 +190,8 @@ def web(
 def mini_app(
     host: str = typer.Option("127.0.0.1", "--host"),
     port: int = typer.Option(8765, "--port"),
-    width: int = typer.Option(820, "--width", help="小窗口宽度（像素）"),
-    height: int = typer.Option(680, "--height", help="小窗口高度（像素）"),
+    width: int = typer.Option(1060, "--width", help="小窗口宽度（像素）"),
+    height: int = typer.Option(760, "--height", help="小窗口高度（像素）"),
 ) -> None:
     """启动本地服务并以无地址栏桌面小窗口弹出 CircuitGuard（可配合嘉立创EDA并排或内嵌使用）。"""
     import shutil

@@ -314,41 +314,50 @@
   .toast.err { border-color: rgba(244, 63, 94, 0.55); color: #fda4af; }
 
   /* ---- Embedded / Compact Mini-Window Mode (?embed=1 or narrow viewport) ---- */
-  body.embed { flex-direction: column; }
+  body.embed { flex-direction: column; overflow-x: hidden; }
   body.embed .sidebar {
-    width: 100%; min-width: 0; height: auto; flex-direction: row; align-items: center;
-    padding: 8px 12px; gap: 8px; border-right: none; border-bottom: 1px solid var(--border);
-    overflow-x: auto; overflow-y: hidden; flex-shrink: 0;
+    width: 100%; min-width: 0; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center;
+    padding: 8px 12px; gap: 6px; border-right: none; border-bottom: 1px solid var(--border);
+    overflow-x: hidden; overflow-y: hidden; flex-shrink: 0;
   }
   body.embed .brand { padding: 0 10px 0 0; border-bottom: none; border-right: 1px solid var(--border); gap: 8px; flex-shrink: 0; }
-  body.embed .brand-icon { width: 30px; height: 30px; font-size: 13px; border-radius: 8px; }
-  body.embed .brand-title { font-size: 13px; white-space: nowrap; }
+  body.embed .brand-icon { width: 32px; height: 32px; border-radius: 8px; }
+  body.embed .brand-title { font-size: 14px; white-space: nowrap; }
   body.embed .brand-sub { display: none; }
   body.embed .eda-card { display: none; }
   body.embed .nav-label, body.embed .quick-cases { display: none; }
   body.embed .nav-item {
-    width: auto; padding: 6px 10px; margin-bottom: 0; font-size: 12px; white-space: nowrap; gap: 6px;
+    width: auto; padding: 6px 10px; margin-bottom: 0; font-size: 13px; white-space: nowrap; gap: 6px;
   }
   body.embed .nav-badge { display: none; }
-  body.embed .main { height: auto; flex: 1; padding: 12px 14px 28px; }
-  body.embed .card { padding: 14px 15px; border-radius: 12px; margin-bottom: 12px; }
-  body.embed .dropzone { padding: 8px 12px; margin-bottom: 10px; font-size: 12px; }
-  body.embed .ctrl-grid { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-  body.embed .hero { padding: 18px 16px; }
-  body.embed .hero h3 { font-size: 16px; }
-  body.embed .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  body.embed .main { height: auto; flex: 1; padding: 14px 16px 28px; overflow-x: hidden; }
+  body.embed .main-inner { max-width: 100%; }
+  body.embed .card { padding: 16px 18px; border-radius: 14px; margin-bottom: 14px; min-width: 0; }
+  body.embed .dropzone { padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
+  body.embed .ctrl-grid { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  body.embed .img-btn-dock { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  body.embed .img-btn { padding: 10px 10px; gap: 10px; min-width: 0; }
+  body.embed .img-btn-thumb { width: 42px; height: 42px; }
+  body.embed .img-btn-title { font-size: 13.5px; }
+  body.embed .img-btn-sub { font-size: 11.5px; }
+  @media (max-width: 960px) {
+    body.embed .img-btn-dock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.embed .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  body.embed .hero { padding: 18px 18px; }
+  body.embed .hero h3 { font-size: 18px; }
   @media (max-width: 860px) {
-    body { flex-direction: column; }
+    body { flex-direction: column; overflow-x: hidden; }
     .sidebar {
-      width: 100%; min-width: 0; height: auto; flex-direction: row; align-items: center;
-      padding: 8px 12px; gap: 8px; border-right: none; border-bottom: 1px solid var(--border);
-      overflow-x: auto; overflow-y: hidden; flex-shrink: 0;
+      width: 100%; min-width: 0; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center;
+      padding: 8px 12px; gap: 6px; border-right: none; border-bottom: 1px solid var(--border);
+      overflow-x: hidden; overflow-y: hidden; flex-shrink: 0;
     }
     .brand { padding: 0 10px 0 0; border-bottom: none; border-right: 1px solid var(--border); gap: 8px; flex-shrink: 0; }
-    .brand-icon { width: 30px; height: 30px; font-size: 13px; border-radius: 8px; }
+    .brand-icon { width: 32px; height: 32px; border-radius: 8px; }
     .brand-sub, .eda-card, .nav-label, .quick-cases, .nav-badge { display: none; }
-    .nav-item { width: auto; padding: 6px 10px; margin-bottom: 0; font-size: 12px; white-space: nowrap; }
-    .main { height: auto; flex: 1; padding: 12px 14px 28px; }
+    .nav-item { width: auto; padding: 6px 10px; margin-bottom: 0; font-size: 13px; white-space: nowrap; }
+    .main { height: auto; flex: 1; padding: 14px 16px 28px; overflow-x: hidden; }
   }
 </style>
 </head>

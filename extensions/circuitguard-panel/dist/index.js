@@ -18,7 +18,7 @@ var edaEsbuildExportName = (() => {
       // Fall through to openIFrame
     }
 
-    await eda.sys_IFrame.openIFrame('/iframe/index.html', 880, 660, PANEL_ID, {
+    await eda.sys_IFrame.openIFrame('/iframe/index.html', 1040, 720, PANEL_ID, {
       title: 'CircuitGuard 芯盾 · AI 原理图审查与修复',
       minimizeButton: true,
       maximizeButton: true,
