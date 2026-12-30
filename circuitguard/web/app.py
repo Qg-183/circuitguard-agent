@@ -122,6 +122,11 @@ class WindowPinRequest(BaseModel):
     pinned: bool
 
 
+class SyncCanvasRequest(BaseModel):
+    updates: list[dict[str, Any]]
+    focus_designator: Optional[str] = None
+
+
 _WINDOW_PINNED: bool = False
 
 
@@ -700,6 +705,46 @@ def api_get_window_pin() -> dict[str, Any]:
 def api_set_window_pin(req: WindowPinRequest) -> dict[str, Any]:
     count = set_circuitguard_window_topmost(req.pinned)
     return {"ok": True, "pinned": _WINDOW_PINNED, "windows": count}
+
+
+@app.post("/api/sync-eda-canvas")
+def api_sync_eda_canvas(req: SyncCanvasRequest) -> dict[str, Any]:
+    """Push fixed component properties live into the open JLCEDA Pro canvas, save, and zoom to focus."""
+    try:
+        bridge = EdaBridge()
+        sessions = bridge.session_list().value or []
+        alive = next((s for s in sessions if isinstance(s, dict) and s.get("status") == "alive"), None)
+        if not alive or not alive.get("sessionId"):
+            return {"ok": False, "error": "未检测到正在运行的嘉立创EDA画布会话"}
+        sid = str(alive["sessionId"])
+        js_code = (
+            "await eda.dmt_Project.waitForReady();\n"
+            "const comps = (await eda.sch_PrimitiveComponent.getAll()) || [];\n"
+            "const updated = [];\n"
+            "let focusId = null;\n"
+            "for (const u of (args.updates || [])) {\n"
+            "  const target = String(u.designator || '').trim().toUpperCase();\n"
+            "  const c = comps.find(x => String(x.getState_Designator ? x.getState_Designator() : x.designator || '').trim().toUpperCase() === target);\n"
+            "  if (!c) continue;\n"
+            "  const pid = c.getState_PrimitiveId ? c.getState_PrimitiveId() : c.primitiveId;\n"
+            "  const oldProps = (c.getState_OtherProperty ? c.getState_OtherProperty() : c.otherProperty) || {};\n"
+            "  const merged = Object.assign({}, oldProps, u.properties || {});\n"
+            "  await eda.sch_PrimitiveComponent.modify(pid, { otherProperty: merged });\n"
+            "  updated.push(target);\n"
+            "  if (!focusId || target === String(args.focus_designator || '').toUpperCase()) focusId = pid;\n"
+            "}\n"
+            "if (focusId) {\n"
+            "  try { await eda.sch_SelectControl.clearSelected(); } catch (_) {}\n"
+            "  try { await eda.sch_SelectControl.doSelectPrimitives([focusId]); } catch (_) {}\n"
+            "  try { await eda.dmt_EditorControl.zoomToSelectedPrimitives(); } catch (_) {}\n"
+            "}\n"
+            "try { await eda.sch_Document.save(); } catch (_) {}\n"
+            "return { updated, focused: Boolean(focusId) };\n"
+        )
+        resp = bridge.invoke_js(sid, js_code, args={"updates": req.updates, "focus_designator": req.focus_designator})
+        return {"ok": resp.ok, "value": resp.value, "error": resp.error}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
 
 
 @app.get("/api/captures/{filename}")

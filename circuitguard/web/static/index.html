@@ -942,6 +942,39 @@ async function runAgent(autoFix) {
     html += '<div class="fix-banner">🎉 未发现任何电气安全问题（零误报），可以放心打板！</div>';
   }
 
+  const _curTarget = (document.getElementById('targetInput')?.value || '').trim();
+  if (data.fix_report && !data.fix_report.rolled_back && data.fix_report.after_findings < data.fix_report.before_findings && _curTarget.toLowerCase().endsWith('.eprj3')) {
+    // Also sync fixed component values directly into the live JLCEDA Pro canvas and zoom to focus
+    const updates = [];
+    for (const f of (data.findings || [])) {
+      if (!f.fix || !f.fix.patch || !f.location || !f.location.designator) continue;
+      const p = f.fix.patch.params || f.fix.patch || {};
+      const props = {};
+      if (p.value || p.new_value) {
+        const nv = String(p.value || p.new_value);
+        if (nv.includes(' ') && /V$/i.test(nv)) {
+          const parts = nv.split(/\s+/);
+          props['Value'] = parts[0];
+          props['Voltage Rating'] = parts[1];
+        } else {
+          props['Value'] = nv;
+        }
+      }
+      if (p.voltage) props['Voltage Rating'] = String(p.voltage);
+      if (Object.keys(props).length) updates.push({ designator: f.location.designator, properties: props });
+    }
+    if (updates.length) {
+      fetch('/api/sync-eda-canvas', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ updates, focus_designator: updates[0].designator })
+      }).then(r => r.json()).then(sr => {
+        if (sr && sr.ok && sr.value && sr.value.updated && sr.value.updated.length) {
+          showToast(`✅ 已在嘉立创实时画布原地修改 ${sr.value.updated.join('、')} 并聚焦定位！`, 'ok');
+        }
+      }).catch(() => {});
+    }
+  }
+
   html += '</div>';
   rbox.innerHTML = html;
   refreshHistory();
@@ -1042,6 +1075,39 @@ function renderRunResult(data) {
   } else {
     html += '<div class="fix-banner">🎉 当前画布未发现电气安全问题（零误报），可以直接打板！</div>';
   }
+  const _curTarget = (document.getElementById('targetInput')?.value || '').trim();
+  if (data.fix_report && !data.fix_report.rolled_back && data.fix_report.after_findings < data.fix_report.before_findings && _curTarget.toLowerCase().endsWith('.eprj3')) {
+    // Also sync fixed component values directly into the live JLCEDA Pro canvas and zoom to focus
+    const updates = [];
+    for (const f of (data.findings || [])) {
+      if (!f.fix || !f.fix.patch || !f.location || !f.location.designator) continue;
+      const p = f.fix.patch.params || f.fix.patch || {};
+      const props = {};
+      if (p.value || p.new_value) {
+        const nv = String(p.value || p.new_value);
+        if (nv.includes(' ') && /V$/i.test(nv)) {
+          const parts = nv.split(/\s+/);
+          props['Value'] = parts[0];
+          props['Voltage Rating'] = parts[1];
+        } else {
+          props['Value'] = nv;
+        }
+      }
+      if (p.voltage) props['Voltage Rating'] = String(p.voltage);
+      if (Object.keys(props).length) updates.push({ designator: f.location.designator, properties: props });
+    }
+    if (updates.length) {
+      fetch('/api/sync-eda-canvas', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ updates, focus_designator: updates[0].designator })
+      }).then(r => r.json()).then(sr => {
+        if (sr && sr.ok && sr.value && sr.value.updated && sr.value.updated.length) {
+          showToast(`✅ 已在嘉立创实时画布原地修改 ${sr.value.updated.join('、')} 并聚焦定位！`, 'ok');
+        }
+      }).catch(() => {});
+    }
+  }
+
   html += '</div>';
   rbox.innerHTML = html;
   refreshHistory();
@@ -1184,39 +1250,42 @@ init().then(() => {
     const navs = document.querySelectorAll('.nav-item');
     (async () => {
       await sleep(2500);
-      // 1. Real 294-component 4-layer pre-tapeout board audit (200ms + 4 real findings + LCSC)
+      // 1. Real 294-component 4-layer pre-tapeout board audit (4 findings, score 70)
+      quickDemo('SmartBadge-Rev4-PreTapeout', false);
+      await sleep(7500);
+      // 2. Real in-JLCEDA transactional auto-fix on the 4-layer board (4->2) + live JLCEDA canvas modify & zoom to C1!
+      quickDemo('SmartBadge-Rev4-PreTapeout', true);
+      await sleep(10500);
+      // 3. Re-audit the SAME fixed board to prove the clean result (score jumps 70 -> 90, 0 errors!)
       quickDemo('SmartBadge-Rev4-PreTapeout', false);
       await sleep(8000);
-      // 2. Real in-JLCEDA transactional auto-fix on the SAME 294-component 4-layer board (4 -> 2 + format validate + dual SVG diff!)
-      quickDemo('SmartBadge-Rev4-PreTapeout', true);
-      await sleep(11000);
-      // 3. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
+      // 4. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
       const sel = document.getElementById('caseSelect');
       const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
       if (badgeOpt) { sel.value = badgeOpt.value; document.getElementById('targetInput').value = badgeOpt.value; syncWhatIfTarget(); }
       switchTab('whatif', navs[2]);
       await sleep(800);
       applyWiPreset('5V', 24);
-      await sleep(8000);
-      // 4. Auto-hide screenshot capture -> restore -> multimodal Vision Q&A with visual SVG + LCSC cards
+      await sleep(7000);
+      // 5. Auto-hide screenshot capture -> restore -> multimodal Vision Q&A with visual SVG + LCSC cards
       await captureAndAsk();
-      await sleep(2500);
+      await sleep(2200);
       await sendChat();
-      await sleep(16500);
-      // 5. Error handling demo: invalid path triggers graceful Toast (no crash)
+      await sleep(15000);
+      // 6. Error handling demo: invalid path triggers graceful Toast (no crash)
       switchTab('workbench', navs[0]);
       await sleep(800);
       const prevVal = document.getElementById('targetInput').value;
       document.getElementById('targetInput').value = 'E:/not_exist_demo.json';
       await openInEda();
-      await sleep(3500);
+      await sleep(3000);
       document.getElementById('targetInput').value = prevVal;
-      // 6. Multi-model benchmark scoreboard (4 official direct vendors 100% PASS)
+      // 7. Multi-model benchmark scoreboard (4 official direct vendors 100% PASS)
       switchTab('bench', navs[4]);
-      await sleep(6500);
-      // 7. 21 deterministic electrical safety rules (R01-R21)
+      await sleep(5500);
+      // 8. 21 deterministic electrical safety rules (R01-R21)
       switchTab('rules', navs[3]);
-      await sleep(6000);
+      await sleep(5000);
     })();
   }
 });
