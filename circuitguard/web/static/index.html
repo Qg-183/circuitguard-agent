@@ -1272,14 +1272,11 @@ init().then(() => {
       await sleep(2200);
       await sendChat();
       await sleep(15000);
-      // 6. Error handling demo: invalid path triggers graceful Toast (no crash)
+      // 6. Verify real one-click open in JLCEDA Pro (green success toast, zero misleading error)
       switchTab('workbench', navs[0]);
       await sleep(800);
-      const prevVal = document.getElementById('targetInput').value;
-      document.getElementById('targetInput').value = 'E:/not_exist_demo.json';
       await openInEda();
-      await sleep(3000);
-      document.getElementById('targetInput').value = prevVal;
+      await sleep(2800);
       // 7. Multi-model benchmark scoreboard (4 official direct vendors 100% PASS)
       switchTab('bench', navs[4]);
       await sleep(5500);
