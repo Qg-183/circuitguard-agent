@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="154" height="38" viewBox="0 0 154 38">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#14102b"/>
-      <stop offset="100%" stop-color="#211847"/>
+      <stop offset="0%" stop-color="#172b66"/>
+      <stop offset="100%" stop-color="#273e8f"/>
     </linearGradient>
     <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#a78bfa"/>
-      <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.7"/>
-      <stop offset="100%" stop-color="#a78bfa"/>
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#818cf8"/>
     </linearGradient>
   </defs>
   <path d="M9,2 L141,2 L152,13 L152,29 Q152,36 145,36 L13,36 L2,25 L2,9 Q2,2 9,2 Z" fill="url(#bg)" stroke="url(#edge)" stroke-width="1.5"/>
   <!-- Left & Right Microcircuit Traces -->
-  <g stroke="#6366f1" stroke-width="1.1" fill="none" opacity="0.55">
+  <g stroke="#60a5fa" stroke-width="1.1" fill="none" opacity="0.55">
     <path d="M6,19 L18,19 L23,13"/>
     <path d="M148,19 L136,19 L131,25"/>
   </g>
-  <circle cx="23" cy="13" r="2.2" fill="#14102b" stroke="#22d3ee" stroke-width="1.3"/>
-  <circle cx="131" cy="25" r="2.2" fill="#14102b" stroke="#ddd6fe" stroke-width="1.3"/>
-  <rect x="6" y="17.5" width="4" height="3" rx="1" fill="#22d3ee"/>
-  <rect x="144" y="17.5" width="4" height="3" rx="1" fill="#ddd6fe"/>
+  <circle cx="23" cy="13" r="2.2" fill="#172b66" stroke="#38bdf8" stroke-width="1.3"/>
+  <circle cx="131" cy="25" r="2.2" fill="#172b66" stroke="#e0e7ff" stroke-width="1.3"/>
+  <rect x="6" y="17.5" width="4" height="3" rx="1" fill="#38bdf8"/>
+  <rect x="144" y="17.5" width="4" height="3" rx="1" fill="#e0e7ff"/>
   <text x="77" y="24" text-anchor="middle" fill="#f8fafc" font-family="Microsoft YaHei UI, PingFang SC, Segoe UI, sans-serif" font-size="13" font-weight="700" letter-spacing="0.4">升压耐受评估</text>
 </svg>

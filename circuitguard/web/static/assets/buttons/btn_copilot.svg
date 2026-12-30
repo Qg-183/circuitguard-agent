@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="260" height="76" viewBox="0 0 260 76">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#14102b"/>
-      <stop offset="100%" stop-color="#211847"/>
+      <stop offset="0%" stop-color="#172b66"/>
+      <stop offset="100%" stop-color="#273e8f"/>
     </linearGradient>
     <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.95"/>
-      <stop offset="55%" stop-color="#22d3ee" stop-opacity="0.55"/>
-      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.85"/>
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.85"/>
     </linearGradient>
     <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
@@ -21,7 +21,7 @@
   <path d="M12,3 L242,3 L257,18 L257,38 L3,38 L3,12 Q3,3 12,3 Z" fill="url(#gloss)"/>
 
   <!-- Background PCB Copper Traces & ENIG Vias -->
-  <g stroke="#6366f1" stroke-width="1.2" fill="none" opacity="0.42">
+  <g stroke="#60a5fa" stroke-width="1.2" fill="none" opacity="0.42">
     <path d="M150,10 L185,10 L198,23 L246,23"/>
     <path d="M168,66 L204,66 L216,54 L248,54"/>
     <path d="M222,2 L222,14 L234,26"/>
@@ -30,32 +30,32 @@
   </g>
   <!-- Gold ENIG Pads & Vias -->
   <g>
-    <circle cx="150" cy="10" r="2.6" fill="#14102b" stroke="#22d3ee" stroke-width="1.4"/>
-    <circle cx="168" cy="66" r="2.6" fill="#14102b" stroke="#ddd6fe" stroke-width="1.4"/>
-    <circle cx="246" cy="23" r="2.8" fill="#14102b" stroke="#ddd6fe" stroke-width="1.5"/>
-    <circle cx="248" cy="54" r="2.6" fill="#14102b" stroke="#22d3ee" stroke-width="1.4"/>
+    <circle cx="150" cy="10" r="2.6" fill="#172b66" stroke="#38bdf8" stroke-width="1.4"/>
+    <circle cx="168" cy="66" r="2.6" fill="#172b66" stroke="#e0e7ff" stroke-width="1.4"/>
+    <circle cx="246" cy="23" r="2.8" fill="#172b66" stroke="#e0e7ff" stroke-width="1.5"/>
+    <circle cx="248" cy="54" r="2.6" fill="#172b66" stroke="#38bdf8" stroke-width="1.4"/>
     <!-- Right-edge gold fingers -->
-    <rect x="252" y="31" width="5" height="3" rx="1" fill="#22d3ee" opacity="0.85"/>
-    <rect x="252" y="37" width="5" height="3" rx="1" fill="#22d3ee" opacity="0.85"/>
-    <rect x="252" y="43" width="5" height="3" rx="1" fill="#22d3ee" opacity="0.85"/>
+    <rect x="252" y="31" width="5" height="3" rx="1" fill="#38bdf8" opacity="0.85"/>
+    <rect x="252" y="37" width="5" height="3" rx="1" fill="#38bdf8" opacity="0.85"/>
+    <rect x="252" y="43" width="5" height="3" rx="1" fill="#38bdf8" opacity="0.85"/>
   </g>
 
   <!-- Left IC Chip Badge Socket -->
   <g transform="translate(14,13)">
     <!-- IC Pins -->
-    <g stroke="#22d3ee" stroke-width="1.6" opacity="0.85">
+    <g stroke="#38bdf8" stroke-width="1.6" opacity="0.85">
       <line x1="10" y1="-3" x2="10" y2="2"/><line x1="20" y1="-3" x2="20" y2="2"/><line x1="30" y1="-3" x2="30" y2="2"/><line x1="40" y1="-3" x2="40" y2="2"/>
       <line x1="10" y1="48" x2="10" y2="53"/><line x1="20" y1="48" x2="20" y2="53"/><line x1="30" y1="48" x2="30" y2="53"/><line x1="40" y1="48" x2="40" y2="53"/>
       <line x1="-3" y1="12" x2="2" y2="12"/><line x1="-3" y1="25" x2="2" y2="25"/><line x1="-3" y1="38" x2="2" y2="38"/>
       <line x1="48" y1="12" x2="53" y2="12"/><line x1="48" y1="25" x2="53" y2="25"/><line x1="48" y1="38" x2="53" y2="38"/>
     </g>
-    <rect x="2" y="2" width="46" height="46" rx="10" fill="#050b18" stroke="#a78bfa" stroke-width="1.6"/>
-    <g transform="translate(13,13)" stroke="#ddd6fe" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+    <rect x="2" y="2" width="46" height="46" rx="10" fill="#050b18" stroke="#818cf8" stroke-width="1.6"/>
+    <g transform="translate(13,13)" stroke="#e0e7ff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
       <rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/>
     </g>
   </g>
 
   <!-- Crisp Chinese Title & Subtitle baked directly into button image -->
   <text x="80" y="36" fill="#ffffff" font-family="Microsoft YaHei UI, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="800" letter-spacing="0.8">AI 副驾驶</text>
-  <text x="80" y="57" fill="#c4b5fd" font-family="Microsoft YaHei UI, PingFang SC, Segoe UI, sans-serif" font-size="12" font-weight="600" opacity="0.92">看图问答 · 立创替料</text>
+  <text x="80" y="57" fill="#e0e7ff" font-family="Microsoft YaHei UI, PingFang SC, Segoe UI, sans-serif" font-size="12" font-weight="600" opacity="0.92">看图问答 · 立创替料</text>
 </svg>
