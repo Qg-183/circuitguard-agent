@@ -7,8 +7,10 @@
 - **嘉立创 EDA 原生内嵌小窗口双向画布联动（`.eext` v1.1.0）**：
   - 升级 `extensions/circuitguard-panel.eext` 与 `POST /api/review-live-graph`：通过 `postMessage` + `eda.sch_PrimitiveComponent` / `eda.sch_SelectControl` / `eda.dmt_EditorControl.zoomToSelectedPrimitives`，支持在嘉立创编辑器内**一键体检当前画布**与**点击缺陷卡片自动高亮并居中定位故障器件**；
   - 新增 `circuitguard app` 命令与 `start_mini_window.bat` 一键无地址栏桌面精简小窗启动器；
-- **AI 硬件副驾驶多轮对话（`/api/chat`）与立创基础库替料 BOM**：
-  - 新增 `POST /api/chat` 与工作台「💬 AI 硬件副驾驶」Tab，自动注入当前电路器件、电源树与规则结论上下文，支持多模型问答与零依赖离线降级；
+- **AI 硬件副驾驶多轮对话（`/api/chat`）、一键藏窗截屏看图与立创基础库替料 BOM**：
+  - 新增 `POST /api/capture-screen` 自动最小化隐藏 CircuitGuard 小窗口 → 截取底层嘉立创原理图 → 自动弹回并将截图放入提问框（同时支持 `Ctrl+V` 粘贴截图与点击放大预览）；
+  - 新增 `ModelAdapter.chat_vision()` 多模态看图识电路能力（自动路由 Qwen-VL / GLM-4V）并在回复中同步输出**结构化立创替料建议卡片 + 故障高亮 SVG 拓扑图**；
+  - 新增 `POST /api/chat` 与工作台「AI 硬件副驾驶」Tab，自动注入当前电路器件、电源树与规则结论上下文，支持多模型问答与零依赖离线降级；
   - 新增 `circuitguard/knowledge/lcsc_catalog.py`，为缺陷自动匹配立创商城 SMT 基础库料号（LCSC ID）与直达链接，并在 `findings.csv` 中自动生成《打板前整改替料 BOM》；
 - **Web Studio 专属 3D 图形化按钮与视觉升级**：
   - 定制 5 枚暗黑镀金微电路风格 3D 玻璃质感图标（`brand_shield.png`、`btn_audit.png`、`btn_fix.png`、`btn_whatif.png`、`btn_copilot.png`），全面替换纯文字按钮为图文分离的高级图形化动作按键与极细发光 SVG 工具栏图标，并同步升级 `.eext` 插件 3D 盾牌 Logo；

@@ -66,3 +66,34 @@ def test_chat_copilot_with_real_schematic() -> None:
     assert data["ok"] is True
     assert "C1" in data["answer"]
     assert "C5674" in data["answer"] or "C15850" in data["answer"]
+    assert data["visual_svg"].startswith("<svg")
+    assert len(data["recommendations"]) >= 1
+
+
+def test_capture_screen_and_visual_chat() -> None:
+    client = TestClient(app)
+    cap = client.post("/api/capture-screen")
+    assert cap.status_code == 200
+    cdata = cap.json()
+    assert cdata["ok"] is True
+    assert cdata["image_base64"].startswith("data:image/jpeg;base64,")
+
+    img_resp = client.get(cdata["image_url"])
+    assert img_resp.status_code == 200
+    assert img_resp.content[:2] == b"\xff\xd8"
+
+    target = str(REPO_ROOT / "cases" / "eprj3_real_power" / "cg-real-power.eprj3")
+    chat = client.post(
+        "/api/chat",
+        json={
+            "target": target,
+            "question": "",
+            "image_base64": cdata["image_base64"],
+            "model": "__force_offline_fallback__",
+        },
+    )
+    assert chat.status_code == 200
+    res = chat.json()
+    assert res["ok"] is True
+    assert res["visual_svg"].startswith("<svg")
+    assert len(res["recommendations"]) == 2

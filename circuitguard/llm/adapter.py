@@ -139,6 +139,78 @@ class ModelAdapter:
                 time.sleep(1.0 * (attempt + 1))
         return LlmResponse(ok=False, vendor=self.config.vendor, model=self.config.model, error=last_err)
 
+    def chat_vision(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        image_base64: str,
+        mime_type: str = "image/jpeg",
+        temperature: float = 0.25,
+    ) -> LlmResponse:
+        """Multimodal image + text completion for OpenAI-compatible Vision endpoints."""
+        api_key = self.config.resolve_api_key()
+        if self.config.api_key_env and not api_key:
+            return LlmResponse(
+                ok=False,
+                vendor=self.config.vendor,
+                model=self.config.model,
+                error=f"环境变量 {self.config.api_key_env} 未配置",
+            )
+        data_uri = image_base64 if image_base64.startswith("data:") else f"data:{mime_type};base64,{image_base64}"
+        url = self.config.base_url.rstrip("/") + "/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.config.model,
+            "temperature": self.config.temperature if self.config.temperature is not None else temperature,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": user_prompt},
+                        {"type": "image_url", "image_url": {"url": data_uri}},
+                    ],
+                },
+            ],
+        }
+        t0 = time.perf_counter()
+        try:
+            with httpx.Client(timeout=self.config.timeout) as client:
+                r = client.post(url, headers=headers, json=payload)
+            latency_ms = int((time.perf_counter() - t0) * 1000)
+            if r.status_code >= 400:
+                return LlmResponse(
+                    ok=False,
+                    vendor=self.config.vendor,
+                    model=self.config.model,
+                    latency_ms=latency_ms,
+                    error=f"HTTP {r.status_code}: {r.text[:300]}",
+                )
+            data = r.json()
+            content = data["choices"][0]["message"]["content"]
+            usage = data.get("usage") or {}
+            return LlmResponse(
+                ok=True,
+                content=content,
+                vendor=self.config.vendor,
+                model=self.config.model,
+                latency_ms=latency_ms,
+                prompt_tokens=int(usage.get("prompt_tokens") or 0),
+                completion_tokens=int(usage.get("completion_tokens") or 0),
+                raw=data,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return LlmResponse(
+                ok=False,
+                vendor=self.config.vendor,
+                model=self.config.model,
+                latency_ms=int((time.perf_counter() - t0) * 1000),
+                error=str(exc),
+            )
+
     def chat_json(
         self,
         system_prompt: str,

@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import base64
 import csv
 import io
 import json
+import os
 import shutil
+import subprocess
+import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -23,7 +28,7 @@ from circuitguard.graph.extractor import build_graph_from_raw, load_graph_from_j
 from circuitguard.graph.model import DesignGraph
 from circuitguard.graph.svg_render import render_topology_svg
 from circuitguard.knowledge.lcsc_catalog import attach_lcsc_recommendations, recommend_lcsc_for_finding
-from circuitguard.llm.adapter import ModelAdapter, load_models_config
+from circuitguard.llm.adapter import ModelAdapter, ModelConfig, load_models_config
 from circuitguard.orchestrator import CircuitGuardOrchestrator, RunSummary
 from circuitguard.review.llm_review import run_llm_semantic_review
 from circuitguard.review.rules import RuleEngine
@@ -104,6 +109,7 @@ class ChatRequest(BaseModel):
     question: str
     target: Optional[str] = None
     raw_schematic: Optional[dict[str, Any]] = None
+    image_base64: Optional[str] = None
     history: list[dict[str, str]] = []
     model: Optional[str] = None
 
@@ -549,16 +555,180 @@ def _deterministic_chat_fallback(question: str, graph: Optional[DesignGraph], fi
     return "\n".join(lines)
 
 
+def _find_circuitguard_windows() -> list[int]:
+    """Locate visible top-level CircuitGuard browser/app window HWNDs on Windows."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    hwnds: list[int] = []
+    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def _cb(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length <= 0:
+            return True
+        buf = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buf, length + 1)
+        title = buf.value
+        if "CircuitGuard" in title or "127.0.0.1:8765" in title:
+            hwnds.append(int(hwnd))
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(_cb), 0)
+    return hwnds
+
+
+def _grab_desktop_jpeg(out_path: Path) -> bool:
+    """Capture primary desktop screenshot to JPEG via ffmpeg (fast) or Windows .NET fallback."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg and Path(r"D:\tools\ffmpeg\bin\ffmpeg.exe").exists():
+        ffmpeg = r"D:\tools\ffmpeg\bin\ffmpeg.exe"
+    if ffmpeg:
+        proc = subprocess.run(
+            [
+                ffmpeg, "-y", "-f", "gdigrab", "-i", "desktop", "-frames:v", "1",
+                "-vf", "scale='min(1440,iw)':-2", "-q:v", "4", str(out_path),
+            ],
+            capture_output=True,
+            timeout=10,
+        )
+        if proc.returncode == 0 and out_path.exists() and out_path.stat().st_size > 1000:
+            return True
+
+    if sys.platform == "win32":
+        ps = (
+            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; "
+            "$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "
+            "$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; "
+            "$g=[System.Drawing.Graphics]::FromImage($bmp); "
+            "$g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); "
+            f"$bmp.Save('{out_path.as_posix()}',[System.Drawing.Imaging.ImageFormat]::Jpeg); "
+            "$g.Dispose(); $bmp.Dispose()"
+        )
+        proc = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=12)
+        if proc.returncode == 0 and out_path.exists() and out_path.stat().st_size > 1000:
+            return True
+    return False
+
+
+@app.post("/api/capture-screen")
+def api_capture_screen() -> dict[str, Any]:
+    """Minimize CircuitGuard window -> capture underlying JLCEDA schematic -> restore window."""
+    cap_dir = Path("runs") / ".captures"
+    cap_dir.mkdir(parents=True, exist_ok=True)
+    fname = f"cap_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.jpg"
+    out_path = cap_dir / fname
+
+    hidden_hwnds: list[int] = []
+    if sys.platform == "win32":
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        hidden_hwnds = _find_circuitguard_windows()
+        for h in hidden_hwnds:
+            user32.ShowWindow(h, 6)  # SW_MINIMIZE
+        if hidden_hwnds:
+            time.sleep(0.35)
+
+    ok = False
+    try:
+        ok = _grab_desktop_jpeg(out_path)
+    finally:
+        if sys.platform == "win32" and hidden_hwnds:
+            import ctypes
+
+            user32 = ctypes.windll.user32
+            for h in hidden_hwnds:
+                user32.ShowWindow(h, 9)  # SW_RESTORE
+                user32.SetForegroundWindow(h)
+
+    if not ok or not out_path.exists():
+        return {"ok": False, "error": "截屏失败，请检查屏幕权限或使用 Ctrl+V 粘贴截图"}
+
+    raw_bytes = out_path.read_bytes()
+    b64 = base64.b64encode(raw_bytes).decode("ascii")
+    return {
+        "ok": True,
+        "filename": fname,
+        "image_url": f"/api/captures/{fname}",
+        "image_base64": f"data:image/jpeg;base64,{b64}",
+        "bytes": len(raw_bytes),
+    }
+
+
+@app.get("/api/captures/{filename}")
+def api_get_capture(filename: str):
+    safe_name = Path(filename).name
+    p = Path("runs") / ".captures" / safe_name
+    if not p.exists():
+        raise HTTPException(status_code=404, detail="截图不存在")
+    return FileResponse(p, media_type="image/jpeg")
+
+
+def _resolve_vision_model() -> Optional[ModelConfig]:
+    """Pick an available multimodal Vision model from user's configured API keys."""
+    candidates = [
+        ModelConfig(
+            key="siliconflow-qwen-vl",
+            vendor="SiliconFlow / Qwen-VL",
+            protocol="openai",
+            model="Qwen/Qwen2.5-VL-72B-Instruct",
+            base_url="https://api.siliconflow.cn/v1",
+            api_key_env="SILICONFLOW_API_KEY",
+            timeout=60.0,
+        ),
+        ModelConfig(
+            key="qwen-vl-plus",
+            vendor="阿里云通义千问 Vision",
+            protocol="openai",
+            model="qwen-vl-plus",
+            base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+            api_key_env="QWEN_API_KEY",
+            timeout=60.0,
+        ),
+        ModelConfig(
+            key="zhipu-glm4v",
+            vendor="智谱 AI Vision",
+            protocol="openai",
+            model="glm-4v-flash",
+            base_url="https://open.bigmodel.cn/api/paas/v4",
+            api_key_env="ZHIPU_API_KEY",
+            timeout=60.0,
+        ),
+    ]
+    for cfg in candidates:
+        if cfg.is_configured():
+            return cfg
+    return None
+
+
 @app.post("/api/chat")
 def api_chat(req: ChatRequest) -> dict[str, Any]:
-    """Context-aware AI Hardware Copilot Q&A grounded in the active schematic graph and findings."""
-    q = req.question.strip()
+    """Context-aware AI Hardware Copilot Q&A (supports screenshot Vision + grounded schematic SVG)."""
+    q = req.question.strip() or ("请结合这张原理图截图和当前工程审查结果，直观指出存在的问题、原因及整改建议。" if req.image_base64 else "")
     if not q:
-        raise HTTPException(status_code=400, detail="请输入你的问题")
+        raise HTTPException(status_code=400, detail="请输入你的问题或先截取原理图")
 
     graph = _load_graph_any(req.target, req.raw_schematic)
     findings_raw = RuleEngine().run_all(graph) if graph else []
     findings = attach_lcsc_recommendations([f.model_dump() for f in findings_raw])
+    visual_svg = render_topology_svg(graph, findings_raw) if graph else ""
+    recommendations = [
+        {
+            "rule_id": f.get("rule_id"),
+            "severity": f.get("severity"),
+            "designator": (f.get("location") or {}).get("designator") or (f.get("location") or {}).get("net") or "-",
+            "title": f.get("title"),
+            "fix": (f.get("fix") or {}).get("summary") or "建议人工评估改型",
+            "lcsc": f.get("lcsc"),
+        }
+        for f in findings[:6]
+    ]
 
     # Build grounded engineering context for LLM
     ctx_parts: list[str] = []
@@ -582,21 +752,39 @@ def api_chat(req: ChatRequest) -> dict[str, Any]:
     else:
         ctx_parts.append("确定性规则检出问题: 0 项（当前电路通过 R01-R21 全部核查）。")
 
+    sys_prompt = (
+        "你是 CircuitGuard 芯盾硬件副驾驶，专注嘉立创EDA原理图审查、器件选型与打板前风控。"
+        "必须严格基于以下真实电路上下文（以及用户附带的原理图截图）回答，直接引用真实位号（如 C1/R1/U1）、"
+        "数值公式与立创基础库料号，给出清晰可落地的整改建议，严禁编造不存在的器件或参数。\n\n" + "\n".join(ctx_parts)
+    )
+    hist_text = ""
+    for h in req.history[-4:]:
+        role = "工程师" if h.get("role") == "user" else "芯盾"
+        hist_text += f"{role}: {h.get('content', '')}\n"
+    user_prompt = (f"对话上下文:\n{hist_text}\n当前问题: {q}") if hist_text else q
+
+    # 1. If screenshot image is attached, try Vision model first
+    if req.image_base64 and req.model != "__force_offline_fallback__":
+        vcfg = _resolve_vision_model()
+        if vcfg:
+            vresp = ModelAdapter(vcfg).chat_vision(sys_prompt, user_prompt, req.image_base64)
+            if vresp.ok and vresp.content.strip():
+                return {
+                    "ok": True,
+                    "answer": vresp.content.strip(),
+                    "model_used": f"{vcfg.vendor}/{vcfg.model}",
+                    "fallback": False,
+                    "vision_used": True,
+                    "visual_svg": visual_svg,
+                    "recommendations": recommendations,
+                }
+
+    # 2. Text LLM fallback (or normal text Q&A)
     default_key, models = load_models_config()
     key = req.model or default_key
     cfg = models.get(key)
     if cfg and cfg.is_configured():
         adapter = ModelAdapter(cfg)
-        sys_prompt = (
-            "你是 CircuitGuard 芯盾硬件副驾驶，专注嘉立创EDA原理图审查、器件选型与打板前风控。"
-            "必须严格基于以下真实电路上下文回答，直接引用真实位号（如 C1/R1/U1）、数值公式与立创基础库料号，"
-            "严禁编造不存在的器件或参数。回答简洁清晰、分条列出。\n\n" + "\n".join(ctx_parts)
-        )
-        hist_text = ""
-        for h in req.history[-4:]:
-            role = "工程师" if h.get("role") == "user" else "芯盾"
-            hist_text += f"{role}: {h.get('content', '')}\n"
-        user_prompt = (f"对话上下文:\n{hist_text}\n当前问题: {q}") if hist_text else q
         resp = adapter.chat(sys_prompt, user_prompt)
         if resp.ok and resp.content.strip():
             return {
@@ -604,6 +792,9 @@ def api_chat(req: ChatRequest) -> dict[str, Any]:
                 "answer": resp.content.strip(),
                 "model_used": f"{cfg.vendor}/{cfg.model}",
                 "fallback": False,
+                "vision_used": False,
+                "visual_svg": visual_svg,
+                "recommendations": recommendations,
             }
 
     return {
@@ -611,6 +802,9 @@ def api_chat(req: ChatRequest) -> dict[str, Any]:
         "answer": _deterministic_chat_fallback(q, graph, findings),
         "model_used": "deterministic-copilot",
         "fallback": True,
+        "vision_used": False,
+        "visual_svg": visual_svg,
+        "recommendations": recommendations,
     }
 
 
