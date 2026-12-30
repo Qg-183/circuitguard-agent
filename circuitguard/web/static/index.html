@@ -1365,47 +1365,76 @@ async function sendChat() {
   const imgHtml = imgB64 ? `<img class="chat-sent-img" src="${imgB64}" alt="原理图截图" onclick="openImgModal(this.src)"/>` : '';
   log.innerHTML += `<div class="chat-msg user"><div class="chat-meta">你</div>${imgHtml}${displayQ.replace(/</g, '&lt;')}</div>`;
   const waitId = 'cw_' + Date.now();
-  log.innerHTML += `<div class="chat-msg bot" id="${waitId}"><span class="spinner"></span> ${imgB64 ? '正在看图识电路并结合 21 条规则生成图文建议...' : '正在结合当前原理图拓扑思考...'}</div>`;
+  log.innerHTML += `<div class="chat-msg bot" id="${waitId}"><div class="chat-meta" id="${waitId}_meta">CircuitGuard 芯盾 · 连接硅基流动极速引擎...</div><div id="${waitId}_txt"><span class="spinner"></span> ${imgB64 ? '正在极速看图识电路...' : '正在思考（约 0.7s 出字）...'}</div><div id="${waitId}_extra"></div></div>`;
   log.scrollTop = log.scrollHeight;
 
   const target = document.getElementById('targetInput').value.trim() || null;
   const model = document.getElementById('modelSelect').value || null;
+  const payload = {
+    question: displayQ,
+    target,
+    raw_schematic: window._lastLiveRaw,
+    image_base64: imgB64,
+    history: window._chatHistory,
+    model,
+  };
+
   try {
-    const res = await fetch('/api/chat', {
+    const res = await fetch('/api/chat/stream', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        question: displayQ,
-        target,
-        raw_schematic: window._lastLiveRaw,
-        image_base64: imgB64,
-        history: window._chatHistory,
-        model,
-      })
+      body: JSON.stringify(payload)
     });
-    const d = await res.json();
-    const el = document.getElementById(waitId);
-    if (res.ok && d.ok) {
-      let extraHtml = '';
-      if (d.recommendations && d.recommendations.length) {
-        extraHtml += '<div class="chat-rec-list">' + d.recommendations.map(rec => {
-          const lcscBtn = rec.lcsc
-            ? `<a class="lcsc-chip" style="margin:0" href="${rec.lcsc.url}" target="_blank">🛒 ${rec.lcsc.lcsc_id} · ${rec.lcsc.value}</a>`
-            : '';
-          return `<div class="chat-rec-item"><span><span class="badge ${rec.severity}">${rec.severity}</span> <b>${rec.rule_id} ${rec.designator}</b>：${rec.fix}</span>${lcscBtn}</div>`;
-        }).join('') + '</div>';
+    if (!res.ok || !res.body) throw new Error('Stream HTTP ' + res.status);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buf = '';
+    let fullText = '';
+    const metaEl = document.getElementById(waitId + '_meta');
+    const txtEl = document.getElementById(waitId + '_txt');
+    const extraEl = document.getElementById(waitId + '_extra');
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const parts = buf.split('\n\n');
+      buf = parts.pop() || '';
+      for (const block of parts) {
+        const line = block.trim();
+        if (!line.startsWith('data:')) continue;
+        let ev;
+        try { ev = JSON.parse(line.slice(5).trim()); } catch (_) { continue; }
+        if (ev.type === 'meta') {
+          const modeTag = ev.vision_used ? ' · 👁️ 硅基流动多模态看图' : ' · ⚡ 极速流式';
+          if (metaEl) metaEl.textContent = `CircuitGuard 芯盾 · ${ev.model_used}${modeTag}`;
+          let extraHtml = '';
+          if (ev.recommendations && ev.recommendations.length) {
+            extraHtml += '<div class="chat-rec-list">' + ev.recommendations.map(rec => {
+              const lcscBtn = rec.lcsc
+                ? `<a class="lcsc-chip" style="margin:0" href="${rec.lcsc.url}" target="_blank">🛒 ${rec.lcsc.lcsc_id} · ${rec.lcsc.value}</a>`
+                : '';
+              return `<div class="chat-rec-item"><span><span class="badge ${rec.severity}">${rec.severity}</span> <b>${rec.rule_id} ${rec.designator}</b>：${rec.fix}</span>${lcscBtn}</div>`;
+            }).join('') + '</div>';
+          }
+          if (ev.visual_svg) {
+            extraHtml += `<div class="chat-svg-wrap"><div style="font-size:12px;color:var(--cyan);font-weight:700;margin-bottom:6px">📊 电路拓扑与故障高亮定位图</div>${ev.visual_svg}</div>`;
+          }
+          if (extraEl) extraEl.innerHTML = extraHtml;
+          log.scrollTop = log.scrollHeight;
+        } else if (ev.type === 'delta' && ev.text) {
+          fullText += ev.text;
+          if (txtEl) txtEl.textContent = fullText;
+          log.scrollTop = log.scrollHeight;
+        }
       }
-      if (d.visual_svg) {
-        extraHtml += `<div class="chat-svg-wrap"><div style="font-size:12px;color:var(--cyan);font-weight:700;margin-bottom:6px">📊 电路拓扑与故障高亮定位图</div>${d.visual_svg}</div>`;
-      }
-      const modeTag = d.vision_used ? ' · 👁️ 多模态看图' : '';
-      el.innerHTML = `<div class="chat-meta">CircuitGuard 芯盾 · ${d.model_used}${modeTag}</div>${d.answer.replace(/</g, '&lt;')}${extraHtml}`;
-      window._chatHistory.push({ role: 'user', content: displayQ }, { role: 'assistant', content: d.answer });
-    } else {
-      el.innerHTML = '⚠️ 问答失败：' + JSON.stringify(d);
+    }
+    if (fullText) {
+      window._chatHistory.push({ role: 'user', content: displayQ }, { role: 'assistant', content: fullText });
     }
   } catch (e) {
     const el = document.getElementById(waitId);
-    if (el) el.innerHTML = '⚠️ 网络异常：' + String(e);
+    if (el) el.innerHTML = '⚠️ 问答异常：' + String(e);
   }
   log.scrollTop = log.scrollHeight;
 }

@@ -97,3 +97,23 @@ def test_capture_screen_and_visual_chat() -> None:
     assert res["ok"] is True
     assert res["visual_svg"].startswith("<svg")
     assert len(res["recommendations"]) == 2
+
+
+def test_chat_stream_sse_endpoint() -> None:
+    client = TestClient(app)
+    target = str(REPO_ROOT / "cases" / "eprj3_real_power" / "cg-real-power.eprj3")
+    events = []
+    with client.stream(
+        "POST",
+        "/api/chat/stream",
+        json={"target": target, "question": "C1 有什么问题？", "model": "__force_offline_fallback__"},
+    ) as resp:
+        assert resp.status_code == 200
+        for line in resp.iter_lines():
+            if line.startswith("data:"):
+                events.append(json.loads(line[5:].strip()))
+    types = [e["type"] for e in events]
+    assert "meta" in types and "delta" in types and "done" in types
+    meta = next(e for e in events if e["type"] == "meta")
+    assert meta["visual_svg"].startswith("<svg")
+    assert len(meta["recommendations"]) >= 1

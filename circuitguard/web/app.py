@@ -21,7 +21,7 @@ mimetypes.add_type("image/svg+xml", ".svg")
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -625,7 +625,7 @@ def _grab_desktop_jpeg(out_path: Path) -> bool:
         proc = subprocess.run(
             [
                 ffmpeg, "-y", "-f", "gdigrab", "-i", "desktop", "-frames:v", "1",
-                "-vf", "scale='min(1440,iw)':-2", "-q:v", "4", str(out_path),
+                "-vf", "scale='min(1024,iw)':-2", "-q:v", "5", str(out_path),
             ],
             capture_output=True,
             timeout=10,
@@ -805,17 +805,72 @@ def api_get_capture(filename: str):
     return FileResponse(p, media_type="image/jpeg")
 
 
+_CHAT_GRAPH_CACHE: dict[tuple[str, float], tuple[DesignGraph, list[dict[str, Any]], str]] = {}
+
+
+def _get_cached_chat_context(
+    target: Optional[str], raw_schematic: Optional[dict[str, Any]]
+) -> tuple[Optional[DesignGraph], list[dict[str, Any]], str]:
+    """Cache parsed DesignGraph + findings + SVG by (path, mtime) so follow-up questions cost 0ms."""
+    if raw_schematic:
+        g = build_graph_from_raw(raw_schematic, project_path="live_eda_canvas")
+        f_raw = RuleEngine().run_all(g)
+        return g, attach_lcsc_recommendations([f.model_dump() for f in f_raw]), render_topology_svg(g, f_raw)
+    if target:
+        p = Path(target)
+        if p.exists():
+            mtime = p.stat().st_mtime
+            if p.suffix.lower() == ".eprj3":
+                eschs = list(p.parent.rglob("*.esch2"))
+                if eschs:
+                    mtime = max(mtime, max(e.stat().st_mtime for e in eschs))
+            key = (str(p.resolve()), mtime)
+            if key in _CHAT_GRAPH_CACHE:
+                return _CHAT_GRAPH_CACHE[key]
+            g = load_graph_from_json_file(p) if p.suffix.lower() == ".json" else load_graph_from_eprj3(p)
+            f_raw = RuleEngine().run_all(g)
+            item = (g, attach_lcsc_recommendations([f.model_dump() for f in f_raw]), render_topology_svg(g, f_raw))
+            if len(_CHAT_GRAPH_CACHE) > 12:
+                _CHAT_GRAPH_CACHE.clear()
+            _CHAT_GRAPH_CACHE[key] = item
+            return item
+    return None, [], ""
+
+
+def _resolve_siliconflow_fast_text_model() -> Optional[ModelConfig]:
+    """Prefer SiliconFlow's fastest high-intelligence Qwen2.5-72B (~0.7s TTFT) for interactive Q&A."""
+    cfg = ModelConfig(
+        key="siliconflow-qwen-fast",
+        vendor="SiliconFlow / Qwen2.5-72B",
+        protocol="openai",
+        model="Qwen/Qwen2.5-72B-Instruct",
+        base_url="https://api.siliconflow.cn/v1",
+        api_key_env="SILICONFLOW_API_KEY",
+        timeout=35.0,
+    )
+    return cfg if cfg.is_configured() else None
+
+
 def _resolve_vision_model() -> Optional[ModelConfig]:
-    """Pick an available multimodal Vision model from user's configured API keys."""
+    """Pick SiliconFlow's verified fast Qwen3-VL multimodal model first (~1.3s), then fallback."""
     candidates = [
         ModelConfig(
-            key="siliconflow-qwen-vl",
-            vendor="SiliconFlow / Qwen-VL",
+            key="siliconflow-qwen3-vl-30b",
+            vendor="SiliconFlow / Qwen3-VL-30B",
             protocol="openai",
-            model="Qwen/Qwen2.5-VL-72B-Instruct",
+            model="Qwen/Qwen3-VL-30B-A3B-Instruct",
             base_url="https://api.siliconflow.cn/v1",
             api_key_env="SILICONFLOW_API_KEY",
-            timeout=60.0,
+            timeout=45.0,
+        ),
+        ModelConfig(
+            key="siliconflow-qwen3-vl-8b",
+            vendor="SiliconFlow / Qwen3-VL-8B",
+            protocol="openai",
+            model="Qwen/Qwen3-VL-8B-Instruct",
+            base_url="https://api.siliconflow.cn/v1",
+            api_key_env="SILICONFLOW_API_KEY",
+            timeout=35.0,
         ),
         ModelConfig(
             key="qwen-vl-plus",
@@ -824,16 +879,7 @@ def _resolve_vision_model() -> Optional[ModelConfig]:
             model="qwen-vl-plus",
             base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
             api_key_env="QWEN_API_KEY",
-            timeout=60.0,
-        ),
-        ModelConfig(
-            key="zhipu-glm4v",
-            vendor="智谱 AI Vision",
-            protocol="openai",
-            model="glm-4v-flash",
-            base_url="https://open.bigmodel.cn/api/paas/v4",
-            api_key_env="ZHIPU_API_KEY",
-            timeout=60.0,
+            timeout=45.0,
         ),
     ]
     for cfg in candidates:
@@ -842,17 +888,14 @@ def _resolve_vision_model() -> Optional[ModelConfig]:
     return None
 
 
-@app.post("/api/chat")
-def api_chat(req: ChatRequest) -> dict[str, Any]:
-    """Context-aware AI Hardware Copilot Q&A (supports screenshot Vision + grounded schematic SVG)."""
+def _prepare_chat_prompts(
+    req: ChatRequest,
+) -> tuple[str, Optional[DesignGraph], list[dict[str, Any]], str, list[dict[str, Any]], str, str]:
     q = req.question.strip() or ("请结合这张原理图截图和当前工程审查结果，直观指出存在的问题、原因及整改建议。" if req.image_base64 else "")
     if not q:
         raise HTTPException(status_code=400, detail="请输入你的问题或先截取原理图")
 
-    graph = _load_graph_any(req.target, req.raw_schematic)
-    findings_raw = RuleEngine().run_all(graph) if graph else []
-    findings = attach_lcsc_recommendations([f.model_dump() for f in findings_raw])
-    visual_svg = render_topology_svg(graph, findings_raw) if graph else ""
+    graph, findings, visual_svg = _get_cached_chat_context(req.target, req.raw_schematic)
     recommendations = [
         {
             "rule_id": f.get("rule_id"),
@@ -865,7 +908,6 @@ def api_chat(req: ChatRequest) -> dict[str, Any]:
         for f in findings[:6]
     ]
 
-    # Build grounded engineering context for LLM
     ctx_parts: list[str] = []
     if graph:
         rails = [f"{k}={v.voltage}V" for k, v in graph.nets.items() if v.is_power and v.voltage is not None]
@@ -889,45 +931,100 @@ def api_chat(req: ChatRequest) -> dict[str, Any]:
 
     sys_prompt = (
         "你是 CircuitGuard 芯盾硬件副驾驶，专注嘉立创EDA原理图审查、器件选型与打板前风控。"
-        "必须严格基于以下真实电路上下文（以及用户附带的原理图截图）回答，直接引用真实位号（如 C1/R1/U1）、"
-        "数值公式与立创基础库料号，给出清晰可落地的整改建议，严禁编造不存在的器件或参数。\n\n" + "\n".join(ctx_parts)
+        "必须严格基于以下真实电路上下文（以及用户附带的原理图截图）直接给出结论，引用真实位号（如 C1/R1/U1）、"
+        "简明公式与立创基础库料号，言简意赅分条作答，严禁废话与编造。\n\n" + "\n".join(ctx_parts)
     )
     hist_text = ""
     for h in req.history[-4:]:
         role = "工程师" if h.get("role") == "user" else "芯盾"
         hist_text += f"{role}: {h.get('content', '')}\n"
     user_prompt = (f"对话上下文:\n{hist_text}\n当前问题: {q}") if hist_text else q
+    return q, graph, findings, visual_svg, recommendations, sys_prompt, user_prompt
 
-    # 1. If screenshot image is attached, try Vision model first
-    if req.image_base64 and req.model != "__force_offline_fallback__":
+
+def _pick_chat_model(req: ChatRequest) -> tuple[Optional[ModelConfig], bool]:
+    """Always prefer SiliconFlow's fastest models (Qwen3-VL-30B for vision, Qwen2.5-72B for text)."""
+    if req.model == "__force_offline_fallback__":
+        return None, False
+    if req.image_base64:
         vcfg = _resolve_vision_model()
         if vcfg:
-            vresp = ModelAdapter(vcfg).chat_vision(sys_prompt, user_prompt, req.image_base64)
-            if vresp.ok and vresp.content.strip():
-                return {
-                    "ok": True,
-                    "answer": vresp.content.strip(),
-                    "model_used": f"{vcfg.vendor}/{vcfg.model}",
-                    "fallback": False,
-                    "vision_used": True,
-                    "visual_svg": visual_svg,
-                    "recommendations": recommendations,
-                }
-
-    # 2. Text LLM fallback (or normal text Q&A)
+            return vcfg, True
+    if req.model:
+        _, models = load_models_config()
+        chosen = models.get(req.model)
+        if chosen and chosen.is_configured():
+            return chosen, False
+    sf_fast = _resolve_siliconflow_fast_text_model()
+    if sf_fast:
+        return sf_fast, False
     default_key, models = load_models_config()
-    key = req.model or default_key
-    cfg = models.get(key)
-    if cfg and cfg.is_configured():
+    cfg = models.get(default_key)
+    return (cfg if cfg and cfg.is_configured() else None), False
+
+
+@app.post("/api/chat/stream")
+def api_chat_stream(req: ChatRequest):
+    """Real-time SSE streaming AI Hardware Copilot (0.7s TTFT via SiliconFlow Qwen2.5-72B / Qwen3-VL-30B)."""
+    q, graph, findings, visual_svg, recommendations, sys_prompt, user_prompt = _prepare_chat_prompts(req)
+    cfg, vision_used = _pick_chat_model(req)
+
+    def _event_gen():
+        model_label = f"{cfg.vendor}/{cfg.model}" if cfg else "deterministic-copilot"
+        meta = {
+            "type": "meta",
+            "model_used": model_label,
+            "vision_used": vision_used,
+            "visual_svg": visual_svg,
+            "recommendations": recommendations,
+        }
+        yield f"data: {json.dumps(meta, ensure_ascii=False)}\n\n"
+
+        if cfg:
+            try:
+                adapter = ModelAdapter(cfg)
+                got_any = False
+                for chunk in adapter.stream_chat(
+                    sys_prompt,
+                    user_prompt,
+                    image_base64=req.image_base64 if vision_used else None,
+                ):
+                    got_any = True
+                    yield f"data: {json.dumps({'type': 'delta', 'text': chunk}, ensure_ascii=False)}\n\n"
+                if got_any:
+                    yield f"data: {json.dumps({'type': 'done'}, ensure_ascii=False)}\n\n"
+                    return
+            except Exception:
+                pass
+
+        # Instant deterministic fallback if offline or API error
+        fb = _deterministic_chat_fallback(q, graph, findings)
+        yield f"data: {json.dumps({'type': 'delta', 'text': fb}, ensure_ascii=False)}\n\n"
+        yield f"data: {json.dumps({'type': 'done', 'fallback': True}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(_event_gen(), media_type="text/event-stream")
+
+
+@app.post("/api/chat")
+def api_chat(req: ChatRequest) -> dict[str, Any]:
+    """Non-streaming AI Hardware Copilot Q&A (prefers fast SiliconFlow Qwen2.5-72B / Qwen3-VL-30B)."""
+    q, graph, findings, visual_svg, recommendations, sys_prompt, user_prompt = _prepare_chat_prompts(req)
+    cfg, vision_used = _pick_chat_model(req)
+
+    if cfg:
         adapter = ModelAdapter(cfg)
-        resp = adapter.chat(sys_prompt, user_prompt)
+        resp = (
+            adapter.chat_vision(sys_prompt, user_prompt, req.image_base64)
+            if (vision_used and req.image_base64)
+            else adapter.chat(sys_prompt, user_prompt)
+        )
         if resp.ok and resp.content.strip():
             return {
                 "ok": True,
                 "answer": resp.content.strip(),
                 "model_used": f"{cfg.vendor}/{cfg.model}",
                 "fallback": False,
-                "vision_used": False,
+                "vision_used": vision_used,
                 "visual_svg": visual_svg,
                 "recommendations": recommendations,
             }

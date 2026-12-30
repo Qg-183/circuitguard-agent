@@ -211,6 +211,60 @@ class ModelAdapter:
                 error=str(exc),
             )
 
+    def stream_chat(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        image_base64: Optional[str] = None,
+        temperature: float = 0.25,
+    ):
+        """Yield text chunks via OpenAI-compatible SSE streaming (supports optional vision image)."""
+        api_key = self.config.resolve_api_key()
+        if self.config.api_key_env and not api_key:
+            raise RuntimeError(f"环境变量 {self.config.api_key_env} 未配置")
+        url = self.config.base_url.rstrip("/") + "/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        if image_base64:
+            data_uri = image_base64 if image_base64.startswith("data:") else f"data:image/jpeg;base64,{image_base64}"
+            user_content: Any = [
+                {"type": "text", "text": user_prompt},
+                {"type": "image_url", "image_url": {"url": data_uri}},
+            ]
+        else:
+            user_content = user_prompt
+
+        eff_temp = self.config.temperature if self.config.temperature is not None else temperature
+        payload = {
+            "model": self.config.model,
+            "temperature": eff_temp,
+            "stream": True,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+        }
+        with httpx.Client(timeout=self.config.timeout) as client:
+            with client.stream("POST", url, headers=headers, json=payload) as r:
+                if r.status_code >= 400:
+                    err_body = r.read().decode("utf-8", errors="replace")[:300]
+                    raise RuntimeError(f"HTTP {r.status_code}: {err_body}")
+                for line in r.iter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        obj = json.loads(data_str)
+                        delta = ((obj.get("choices") or [{}])[0].get("delta") or {}).get("content")
+                        if delta:
+                            yield str(delta)
+                    except json.JSONDecodeError:
+                        continue
+
     def chat_json(
         self,
         system_prompt: str,
