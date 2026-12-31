@@ -122,9 +122,14 @@ class WindowPinRequest(BaseModel):
     pinned: bool
 
 
+class WindowStateRequest(BaseModel):
+    state: str = "minimize"  # minimize | restore
+
+
 class SyncCanvasRequest(BaseModel):
     updates: list[dict[str, Any]]
     focus_designator: Optional[str] = None
+    silent: bool = False
 
 
 _WINDOW_PINNED: bool = False
@@ -707,6 +712,27 @@ def api_set_window_pin(req: WindowPinRequest) -> dict[str, Any]:
     return {"ok": True, "pinned": _WINDOW_PINNED, "windows": count}
 
 
+@app.post("/api/window-state")
+def api_set_window_state(req: WindowStateRequest) -> dict[str, Any]:
+    """Minimize or restore the CircuitGuard floating window above JLCEDA Pro."""
+    if sys.platform != "win32":
+        return {"ok": True, "state": req.state, "windows": 0}
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    hwnds = _find_circuitguard_windows()
+    st = (req.state or "minimize").strip().lower()
+    for h in hwnds:
+        if st == "minimize":
+            user32.ShowWindow(h, 6)  # SW_MINIMIZE
+        else:
+            user32.ShowWindow(h, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(h)
+    if st != "minimize" and _WINDOW_PINNED:
+        set_circuitguard_window_topmost(True)
+    return {"ok": True, "state": st, "windows": len(hwnds)}
+
+
 def _run_live_eda_js(js_body: str, args_payload: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """Execute inline JS safely against the currently open visible JLCEDA Pro desktop session."""
     import tempfile
@@ -823,10 +849,10 @@ def api_sync_eda_canvas(req: SyncCanvasRequest) -> dict[str, Any]:
             "  try { await eda.dmt_EditorControl.zoomToSelectedPrimitives(); } catch (_) {}\n"
             "}\n"
             "try { await eda.sch_Document.save(); } catch (_) {}\n"
-            "try { if (eda.sys_Message && eda.sys_Message.showToastMessage && updated.length) eda.sys_Message.showToastMessage('✅ CircuitGuard 已按您审核的方案原地修改 ' + updated.join('、') + ' 并自动保存！', 'success', 8); } catch (_) {}\n"
+            "try { if (!args.silent && eda.sys_Message && eda.sys_Message.showToastMessage && updated.length) eda.sys_Message.showToastMessage('✅ CircuitGuard 已按您审核的方案原地修改 ' + updated.join('、') + ' 并自动保存！', 'success', 8); } catch (_) {}\n"
             "return { updated, focused: Boolean(focusId) };\n"
         )
-        return _run_live_eda_js(js_code, {"updates": req.updates, "focus_designator": req.focus_designator})
+        return _run_live_eda_js(js_code, {"updates": req.updates, "focus_designator": req.focus_designator, "silent": req.silent})
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}
 

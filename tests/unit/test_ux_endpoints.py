@@ -45,6 +45,8 @@ def test_eda_guide_route_and_approval_modal_reasons():
 
     html = client.get("/").text
     assert 'id="fixConfirmModal"' in html
+    assert 'id="minWinBtn"' in html
+    assert "/api/window-state" in routes
     assert "修改理由" in html
     assert "审核通过 · 自动在嘉立创中修复" in html
     assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in html

@@ -462,8 +462,11 @@
         <div class="card-hdr">
           <h2><span>⚡</span> 原理图双核审查与事务化修复台</h2>
           <div class="btn-row">
-            <button id="pinWinBtn" class="icon-tool-btn" onclick="toggleWindowPin()" title="固定窗口置顶（操作嘉立创时本窗口不会消失）">
+            <button id="pinWinBtn" class="icon-tool-btn" onclick="toggleWindowPin()" title="固定窗口置顶（悬浮在嘉立创页面上层不消失）">
               <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+            </button>
+            <button id="minWinBtn" class="icon-tool-btn" onclick="minimizeWindow()" title="最小化悬浮窗（完整露出全屏嘉立创画布）">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
             </button>
             <button id="liveCanvasBtn" class="icon-tool-btn gold" style="display:none" onclick="reviewLiveCanvas()" title="一键体检嘉立创当前画布">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
@@ -1452,6 +1455,24 @@ function filterSev(sev) {
   });
 }
 
+async function minimizeWindow() {
+  try {
+    await fetch('/api/window-state', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ state: 'minimize' })
+    });
+  } catch (e) {}
+}
+
+async function restoreWindow() {
+  try {
+    await fetch('/api/window-state', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ state: 'restore' })
+    });
+  } catch (e) {}
+}
+
 if (new URLSearchParams(location.search).get('embed') === '1') {
   document.body.classList.add('embed');
 }
@@ -1467,66 +1488,73 @@ init().then(() => {
     const navs = document.querySelectorAll('.nav-item');
     (async () => {
       await sleep(2200);
-      // 1. Before Fix: Audit real 294-comp 4-layer board -> detect 4 issues (score 70) + zoom to faulty C1 & show native guidance toast inside JLCEDA!
+      // 1. Before Fix: Audit real 294-comp 4-layer board -> detect 4 issues (score 70)
       quickDemo('SmartBadge-Rev4-PreTapeout', false);
-      await sleep(2400);
+      await sleep(2600);
+
+      // 2. Minimize floating Agent window -> reveal 100% FULLSCREEN JLCEDA Pro zoomed to faulty C1 + native guidance toast!
+      await minimizeWindow();
       fetch('/api/eda-guide', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           designator: 'C1',
-          message: '【CircuitGuard 操作指引】C1 (5V轨) 当前耐压6.3V低于1.5×降额(需≥7.5V)，建议升级至10V/16V(立创C45783)；请在右侧审核确认后自动修复！',
+          message: '【CircuitGuard 操作指引】C1 (5V轨) 当前耐压6.3V低于1.5×降额(需≥7.5V)，建议升级至10V/16V(立创C45783)；请在审核确认后自动修复！',
           msg_type: 'warn',
-          timer: 9
+          timer: 8
         })
       }).catch(() => {});
-      await sleep(5500);
+      await sleep(4800);
+      await restoreWindow();
+      await sleep(1000);
 
-      // 2. Agent Visual + Multimodal Q&A Advice: Auto-hide capture JLCEDA schematic -> SiliconFlow Qwen3-VL streaming visual advice (text + LCSC cards + SVG)
+      // 3. Agent Visual + Multimodal Q&A Advice: Auto-hide capture JLCEDA schematic -> SiliconFlow Qwen3-VL streaming visual advice
       await captureAndAsk();
-      await sleep(2200);
+      await sleep(1200);
       await sendChat();
-      await sleep(13000);
+      await sleep(2500);
 
-      // 3. Human-in-the-Loop Pre-Fix User Approval Modal (with clear reasons & checkboxes!)
+      // 4. Human-in-the-Loop Pre-Fix User Approval Modal (with clear reasons & checkboxes!)
       switchTab('workbench', navs[0]);
-      await sleep(800);
+      await sleep(700);
       await requestFixWithConfirm();
       await sleep(5500);
 
-      // 4. User Approves -> Agent auto-fixes in JLCEDA canvas (C1 & R3), jumps focus to fixed R3 + native JLCEDA success toast + dual SVG diff
+      // 5. User Approves -> Agent auto-fixes in JLCEDA canvas, minimizes briefly so 100% FULLSCREEN JLCEDA shows R3=4.7k & green toast!
       executeConfirmedFix();
-      await sleep(6500);
+      await sleep(2500);
+      await minimizeWindow();
       fetch('/api/eda-guide', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           designator: 'R3',
           message: '【CircuitGuard 已自动修复】R3 已从 100kΩ 修正为 4.7kΩ(立创C23162)，C1 已升级为 10V(立创C45783) 并自动保存！',
           msg_type: 'success',
-          timer: 7
+          timer: 8
         })
       }).catch(() => {});
-      await sleep(4500);
+      await sleep(5200);
+      await restoreWindow();
+      await sleep(1000);
 
-      // 5. Zoom back to full schematic & re-audit -> 90 GREEN score (0 errors)!
+      // 6. Zoom back to full schematic & re-audit -> 90 GREEN score (0 errors)!
       fetch('/api/eda-focus', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ designator: 'ALL' }) }).catch(() => {});
       quickDemo('SmartBadge-Rev4-PreTapeout', false);
-      await sleep(6500);
+      await sleep(5500);
 
-      // 6. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
+      // 7. Condition change: What-If 5V -> 24V stress propagation on real 294-comp 4-layer board
       const sel = document.getElementById('caseSelect');
       const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
       if (badgeOpt) { sel.value = badgeOpt.value; document.getElementById('targetInput').value = badgeOpt.value; syncWhatIfTarget(); }
       switchTab('whatif', navs[2]);
-      await sleep(800);
+      await sleep(700);
       applyWiPreset('5V', 24);
-      await sleep(6500);
+      await sleep(5500);
 
-      // 7. Multi-model benchmark scoreboard (4 official direct vendors 100% PASS)
+      // 8. Multi-model benchmark scoreboard + 21 deterministic safety rules
       switchTab('bench', navs[4]);
-      await sleep(5000);
-      // 8. 21 deterministic electrical safety rules (R01-R21)
-      switchTab('rules', navs[3]);
       await sleep(4500);
+      switchTab('rules', navs[3]);
+      await sleep(4000);
     })();
   }
 });
