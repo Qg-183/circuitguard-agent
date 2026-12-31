@@ -1556,6 +1556,143 @@ init().then(() => {
       switchTab('rules', navs[3]);
       await sleep(4000);
     })();
+  } else if (demoMode === '3') {
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const navs = document.querySelectorAll('.nav-item');
+    const mainEl = document.querySelector('.main');
+    (async () => {
+      await sleep(2200);
+      // Stage 1: Before Fix - Fullscreen JLCEDA Pro + floating Agent audit -> 70 score (4 issues)
+      quickDemo('SmartBadge-Rev4-PreTapeout', false);
+      await sleep(3200);
+
+      // Scroll down to clearly display the 4 Finding Cards (R01 C1 6.3V, R06 R3 100kΩ, R14 Y1, R21 LDO) + LCSC chips
+      if (mainEl) mainEl.scrollTo({ top: 560, behavior: 'smooth' });
+      await sleep(5000);
+      if (mainEl) mainEl.scrollTo({ top: 1080, behavior: 'smooth' });
+      await sleep(4500);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
+      await sleep(800);
+
+      // Stage 2: Minimize Agent -> 100% FULLSCREEN JLCEDA zoomed onto faulty C1 + yellow native guidance toast!
+      await minimizeWindow();
+      fetch('/api/eda-guide', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          designator: 'C1',
+          message: '【CircuitGuard 操作指引】C1 (5V轨) 当前耐压6.3V低于1.5×降额(需≥7.5V)，建议升级至10V/16V(立创C45783)；请在审核确认后自动修复！',
+          msg_type: 'warn',
+          timer: 9
+        })
+      }).catch(() => {});
+      await sleep(5500);
+
+      // Also zoom onto faulty R3 (100kΩ) in FULLSCREEN JLCEDA before fix so viewer clearly sees BEFORE state!
+      fetch('/api/eda-guide', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          designator: 'R3',
+          message: '【CircuitGuard 操作指引】R3 (I2C SDA1上拉) 当前阻值100kΩ过大，导致上升沿畸变，推荐修改为4.7kΩ(立创C23162)！',
+          msg_type: 'warn',
+          timer: 9
+        })
+      }).catch(() => {});
+      await sleep(5500);
+
+      // Stage 3: Restore floating Agent -> Auto-hide capture + SiliconFlow Qwen3-VL streaming multimodal diagnosis
+      await restoreWindow();
+      await sleep(800);
+      await captureAndAsk();
+      await sleep(1400);
+      await sendChat();
+      const chatLog = document.getElementById('chatLog');
+      if (chatLog) chatLog.scrollTo({ top: 0, behavior: 'smooth' });
+      await sleep(4500);
+      if (chatLog) chatLog.scrollTo({ top: chatLog.scrollHeight, behavior: 'smooth' });
+      await sleep(4500);
+
+      // Stage 4: Pre-Fix User Approval Modal with explicit physical modification reasons & checkboxes
+      switchTab('workbench', navs[0]);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
+      await sleep(700);
+      await requestFixWithConfirm();
+      await sleep(6500);
+
+      // Stage 5: User Approves -> Execute live fix & minimize Agent so 100% FULLSCREEN JLCEDA shows R3=4.7k & green toast!
+      executeConfirmedFix();
+      await sleep(2600);
+      await minimizeWindow();
+      fetch('/api/eda-guide', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          designator: 'R3',
+          message: '【CircuitGuard 已自动修复】R3 已由 100kΩ 实时改为 4.7kΩ(立创C23162)，C1 升级至 10V(立创C45783) 并自动保存！',
+          msg_type: 'success',
+          timer: 9
+        })
+      }).catch(() => {});
+      await sleep(6500);
+
+      // Stage 6: Restore Agent -> Show 4->2 fix banner + Before/After Dual SVG Diff + 70->90 GREEN re-audit!
+      await restoreWindow();
+      await sleep(1000);
+      if (mainEl) mainEl.scrollTo({ top: 460, behavior: 'smooth' });
+      await sleep(5500);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
+      fetch('/api/eda-focus', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ designator: 'ALL' }) }).catch(() => {});
+      quickDemo('SmartBadge-Rev4-PreTapeout', false);
+      await sleep(6000);
+
+      // Stage 7: What-If 5V -> 24V stress propagation + scroll breakdown risk cards
+      const sel = document.getElementById('caseSelect');
+      const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
+      if (badgeOpt) { sel.value = badgeOpt.value; document.getElementById('targetInput').value = badgeOpt.value; syncWhatIfTarget(); }
+      switchTab('whatif', navs[2]);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
+      await sleep(700);
+      applyWiPreset('5V', 24);
+      await sleep(5500);
+      if (mainEl) mainEl.scrollTo({ top: 360, behavior: 'smooth' });
+      await sleep(4500);
+
+      // Stage 8: 4-Vendor Official Direct Benchmark + 21 Safety Rules (R01-R21)
+      switchTab('bench', navs[4]);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
+      await sleep(5500);
+      switchTab('rules', navs[3]);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
+      await sleep(5500);
+    })();
+  } else if (demoMode === '4') {
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const navs = document.querySelectorAll('.nav-item');
+    const mainEl = document.querySelector('.main');
+    (async () => {
+      await sleep(1200);
+      // Post-fix 90 GREEN re-audit on SmartBadge-Rev4-PreTapeout
+      quickDemo('SmartBadge-Rev4-PreTapeout', false);
+      await sleep(5500);
+      if (mainEl) mainEl.scrollTo({ top: 480, behavior: 'smooth' });
+      await sleep(4500);
+      // What-If 5V -> 24V stress propagation + scroll breakdown risk cards
+      const sel = document.getElementById('caseSelect');
+      const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
+      if (badgeOpt) { sel.value = badgeOpt.value; document.getElementById('targetInput').value = badgeOpt.value; syncWhatIfTarget(); }
+      switchTab('whatif', navs[2]);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
+      await sleep(600);
+      applyWiPreset('5V', 24);
+      await sleep(5500);
+      if (mainEl) mainEl.scrollTo({ top: 360, behavior: 'smooth' });
+      await sleep(4500);
+      // 4-Vendor Benchmark + 21 Safety Rules
+      switchTab('bench', navs[4]);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
+      await sleep(5000);
+      switchTab('rules', navs[3]);
+      if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
+      await sleep(5000);
+    })();
   }
 });
 </script>
