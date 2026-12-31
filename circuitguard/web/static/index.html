@@ -443,6 +443,7 @@
   <button class="nav-item active" onclick="switchTab('workbench', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/></svg>原理图体检</span><span class="nav-badge">19ms</span></button>
   <button class="nav-item" onclick="switchTab('chat', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 1 1 18 0Z"/><circle cx="9" cy="12" r="1"/><circle cx="13" cy="12" r="1"/><circle cx="17" cy="12" r="1"/></svg>AI 硬件副驾驶</span><span class="nav-badge">Chat</span></button>
   <button class="nav-item" onclick="switchTab('whatif', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z"/></svg>What-If 推演</span><span class="nav-badge">NEW</span></button>
+  <button class="nav-item" onclick="switchTab('physics', this); runPhysicsSim();"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 14h9"/></svg>物理仿真与良率</span><span class="nav-badge">MC</span></button>
   <button class="nav-item" onclick="switchTab('rules', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.5 9.5 8 11 4.5-1.5 8-6 8-11V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>21 条安全规则</span><span class="nav-badge">R01-21</span></button>
   <button class="nav-item" onclick="switchTab('bench', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-4"/></svg>多模型评测</span><span class="nav-badge">4直连</span></button>
   <button class="nav-item" onclick="switchTab('history', this)"><span class="nav-left"><svg class="nav-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>历史证据报告</span></button>
@@ -593,6 +594,20 @@
           <button class="pcb-img-btn tall" onclick="runWhatIf()"><img src="/static/assets/buttons/btn_run_whatif.svg" alt="开始升压推演"/></button>
         </div>
         <div id="whatifBox" style="color:var(--muted);font-size:13px">将基于当前选中的工程，把指定电源网络覆盖为目标电压并向下游传播重新核算。</div>
+      </div>
+    </section>
+
+    <!-- TAB 2.5: PHYSICS SIMULATION & PARETO BOM -->
+    <section id="tab-physics" class="panel">
+      <div class="card">
+        <div class="card-hdr">
+          <h2><span>🔬</span> 物理仿真、蒙特卡洛量产良率与帕累托 BOM 综合</h2>
+          <button class="btn-cyan btn-sm" onclick="runPhysicsSim()">⚡ 运行 N=2000 蒙特卡洛仿真</button>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);margin-bottom:14px">
+          突破传统 ERC 与纯大模型盲区：毫秒级计算 <b>MLCC 直流偏压容值坍塌</b>、<b>I2C 信号上升沿 t<sub>r</sub></b>、<b>LDO 25°C→85°C 热关断边界</b>、<b>N=2000 蒙特卡洛量产良率 (C<sub>pk</sub>)</b>，并生成 <b>3 档帕累托最优立创基础库替料方案</b>。
+        </div>
+        <div id="physicsBox" style="color:var(--muted);font-size:13px">点击上方按钮或切换至本页即可对当前工程运行物理仿真...</div>
       </div>
     </section>
 
@@ -1447,6 +1462,61 @@ async function sendChat() {
     if (el) el.innerHTML = '⚠️ 问答异常：' + String(e);
   }
   log.scrollTop = log.scrollHeight;
+}
+
+async function runPhysicsSim() {
+  const target = document.getElementById('targetInput').value.trim() || document.getElementById('caseSelect').value;
+  const box = document.getElementById('physicsBox');
+  if (!target) { box.innerHTML = '<div style="color:var(--gold)">请先在原理图体检页选择一个本地工程或案例。</div>'; return; }
+  box.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:12px 0"><span class="spinner"></span><span>正在运行 N=2000 蒙特卡洛良率、MLCC 偏压衰减、I2C 上升沿与热扫频仿真...</span></div>';
+  try {
+    const res = await fetch('/api/physics-sim', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ target, samples: 2000 })
+    });
+    const d = await res.json();
+    if (!res.ok) { box.innerHTML = '<div style="color:var(--rose)">仿真失败：' + escHtml(d.detail || JSON.stringify(d)) + '</div>'; return; }
+    const mc = d.monte_carlo || {};
+    const taMin = (d.thermal_sweeps && d.thermal_sweeps.length) ? Math.min(...d.thermal_sweeps.map(t => t.ta_max_safe_c)) : 85;
+    const yieldCls = mc.overall_yield_pct >= 99 ? 'em' : (mc.overall_yield_pct >= 90 ? 'go' : 'ro');
+    const cpkCls = mc.min_cpk >= 1.33 ? 'em' : (mc.min_cpk >= 1.0 ? 'go' : 'ro');
+    const taCls = taMin >= 70 ? 'em' : (taMin >= 50 ? 'go' : 'ro');
+
+    let html = `<div class="kpis">
+      <div class="kpi ${yieldCls}"><div class="lbl">蒙特卡洛量产良率 (N=${mc.samples || 2000})</div><div class="num">${mc.overall_yield_pct}%</div></div>
+      <div class="kpi ${cpkCls}"><div class="lbl">最坏情况制程能力 Cpk</div><div class="num">${mc.min_cpk}</div></div>
+      <div class="kpi ${taCls}"><div class="lbl">最高安全机壳环境温度</div><div class="num">${taMin}°C</div></div>
+      <div class="kpi"><div class="lbl">扫描器件总数</div><div class="num">${d.component_count}</div></div>
+    </div>`;
+
+    if ((mc.worst_case_notes || []).length) {
+      html += '<div class="finding-card 警告" style="margin-bottom:14px"><b>📉 蒙特卡洛最坏情况风险摘要：</b><ul style="margin:6px 0 0 18px;padding:0">' +
+        mc.worst_case_notes.map(n => `<li>${escHtml(n)}</li>`).join('') + '</ul></div>';
+    }
+
+    html += `<div class="svg-grid dual">
+      <div class="svg-box"><h4>🔋 MLCC 直流偏压容值衰减仿真 (DC-Bias)</h4>${d.mlcc_svg || ''}</div>
+      <div class="svg-box"><h4>🔥 LDO 环境温度扫频热安全边界 (25°C→85°C)</h4>${d.thermal_svg || ''}</div>
+    </div>`;
+
+    if ((d.i2c_integrity || []).length) {
+      html += '<div class="svg-box" style="margin-top:14px"><h4>⏱️ I2C 上升沿完整性仿真（t<sub>r</sub> = 0.8473 · R<sub>pu</sub> · C<sub>bus</sub>）</h4><table><thead><tr><th>位号 / 网络</th><th>当前阻值</th><th>估算总线电容</th><th>上升沿 t<sub>r</sub></th><th>100k / 400k / 1M</th><th>推荐阻值</th></tr></thead><tbody>' +
+        d.i2c_integrity.map(r => `<tr><td><b>${escHtml(r.designator)}</b> / ${escHtml(r.net)}</td><td>${r.r_ohm}Ω</td><td>${r.c_bus_pf}pF</td><td style="color:${r.pass_400k ? '#2dd4bf' : '#fb7185'};font-weight:700">${r.rise_time_ns} ns</td><td>${r.pass_100k ? '✅' : '❌'} / ${r.pass_400k ? '✅' : '❌'} / ${r.pass_1m ? '✅' : '❌'}</td><td><b>${escHtml(r.recommended_r)}</b></td></tr>`).join('') +
+        '</tbody></table></div>';
+    }
+
+    if ((d.pareto_plans || []).length) {
+      html += '<div style="margin-top:16px"><h4 style="margin:0 0 10px;color:#bae6fd">🎯 帕累托最优 3 档立创基础库 BOM 综合方案</h4><div class="hero-cards">' +
+        d.pareto_plans.map(p => `<div class="hcard" style="cursor:default">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px"><span class="htitle" style="margin:0">${escHtml(p.title)}</span><span class="nav-badge">${escHtml(p.badge)}</span></div>
+          <div style="font-size:12.5px;color:#6ee7b7;margin-bottom:8px">预估良率 <b>${p.predicted_yield_pct}%</b> · 省换料费 <b>¥${p.feeder_fee_saved_cny}</b> · 安全温限 <b>${p.max_safe_ambient_c}°C</b></div>
+          <ul style="margin:0;padding-left:16px;font-size:12.5px;color:var(--text-2)">${(p.changes || []).map(c => `<li><b>${escHtml(c.designator)}</b>：${escHtml(c.action)}（<code>${escHtml(c.lcsc)}</code>）</li>`).join('')}</ul>
+        </div>`).join('') + '</div></div>';
+    }
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = '<div style="color:var(--rose)">仿真请求异常：' + escHtml(String(e)) + '</div>';
+  }
 }
 
 function filterSev(sev) {

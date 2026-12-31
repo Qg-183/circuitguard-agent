@@ -36,6 +36,7 @@ from circuitguard.llm.adapter import ModelAdapter, ModelConfig, load_models_conf
 from circuitguard.orchestrator import CircuitGuardOrchestrator, RunSummary
 from circuitguard.review.llm_review import run_llm_semantic_review
 from circuitguard.review.rules import RuleEngine
+from circuitguard.review.physics_sim import run_physics_simulation
 from circuitguard.review.whatif import run_whatif_analysis
 
 app = FastAPI(title="CircuitGuard Agent Web Dashboard")
@@ -97,6 +98,11 @@ class RunRequest(BaseModel):
 class WhatIfRequest(BaseModel):
     target: str
     overrides: dict[str, float]
+
+
+class PhysicsSimRequest(BaseModel):
+    target: str
+    samples: int = 2000
 
 
 class OpenEdaRequest(BaseModel):
@@ -379,6 +385,17 @@ def api_whatif(req: WhatIfRequest) -> dict[str, Any]:
     if not target.exists():
         raise HTTPException(status_code=404, detail=f"路径不存在: {req.target}")
     rep = run_whatif_analysis(target, req.overrides)
+    return rep.model_dump()
+
+
+@app.post("/api/physics-sim")
+def api_physics_sim(req: PhysicsSimRequest) -> dict[str, Any]:
+    """Run Monte Carlo Yield + MLCC DC-Bias + I2C Rise-Time + LDO Thermal Sweep + Pareto BOM Optimizer."""
+    target = Path(req.target)
+    if not target.exists():
+        raise HTTPException(status_code=404, detail=f"路径不存在: {req.target}")
+    samples = max(200, min(5000, int(req.samples or 2000)))
+    rep = run_physics_simulation(target, samples=samples)
     return rep.model_dump()
 
 
