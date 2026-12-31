@@ -1464,6 +1464,15 @@ async function sendChat() {
   log.scrollTop = log.scrollHeight;
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function runPhysicsSim() {
   const target = document.getElementById('targetInput').value.trim() || document.getElementById('caseSelect').value;
   const box = document.getElementById('physicsBox');
@@ -1494,6 +1503,22 @@ async function runPhysicsSim() {
         mc.worst_case_notes.map(n => `<li>${escHtml(n)}</li>`).join('') + '</ul></div>';
     }
 
+    if ((d.thermal_sweeps || []).length) {
+      const th0 = d.thermal_sweeps[0];
+      window._lastThermal = th0;
+      html += `<div class="finding-card" style="margin-bottom:14px;border-left-color:#38bdf8">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <b>🌡️ 机壳环境温度实时扫频模拟（${escHtml(th0.designator)} · P<sub>loss</sub>=${th0.p_loss_w}W · R<sub>θJA</sub>=${th0.r_theta_ja}°C/W）：</b>
+          <span id="taLiveBadge" class="badge 建议">Ta = 25°C → Tj = ${(25 + th0.p_loss_w * th0.r_theta_ja).toFixed(1)}°C（安全）</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+          <span style="font-size:12px;color:var(--muted)">25°C</span>
+          <input id="taSlider" type="range" min="25" max="85" step="5" value="25" style="flex:1;accent-color:#38bdf8" oninput="updateThermalSlider(this.value)"/>
+          <span style="font-size:12px;color:var(--rose)">85°C</span>
+        </div>
+      </div>`;
+    }
+
     html += `<div class="svg-grid dual">
       <div class="svg-box"><h4>🔋 MLCC 直流偏压容值衰减仿真 (DC-Bias)</h4>${d.mlcc_svg || ''}</div>
       <div class="svg-box"><h4>🔥 LDO 环境温度扫频热安全边界 (25°C→85°C)</h4>${d.thermal_svg || ''}</div>
@@ -1507,16 +1532,44 @@ async function runPhysicsSim() {
 
     if ((d.pareto_plans || []).length) {
       html += '<div style="margin-top:16px"><h4 style="margin:0 0 10px;color:#bae6fd">🎯 帕累托最优 3 档立创基础库 BOM 综合方案</h4><div class="hero-cards">' +
-        d.pareto_plans.map(p => `<div class="hcard" style="cursor:default">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px"><span class="htitle" style="margin:0">${escHtml(p.title)}</span><span class="nav-badge">${escHtml(p.badge)}</span></div>
-          <div style="font-size:12.5px;color:#6ee7b7;margin-bottom:8px">预估良率 <b>${p.predicted_yield_pct}%</b> · 省换料费 <b>¥${p.feeder_fee_saved_cny}</b> · 安全温限 <b>${p.max_safe_ambient_c}°C</b></div>
-          <ul style="margin:0;padding-left:16px;font-size:12.5px;color:var(--text-2)">${(p.changes || []).map(c => `<li><b>${escHtml(c.designator)}</b>：${escHtml(c.action)}（<code>${escHtml(c.lcsc)}</code>）</li>`).join('')}</ul>
+        d.pareto_plans.map(p => `<div class="hcard" style="cursor:default;display:flex;flex-direction:column;justify-content:space-between">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px"><span class="htitle" style="margin:0">${escHtml(p.title)}</span><span class="nav-badge">${escHtml(p.badge)}</span></div>
+            <div style="font-size:12.5px;color:#6ee7b7;margin-bottom:8px">预估良率 <b>${p.predicted_yield_pct}%</b> · 省换料费 <b>¥${p.feeder_fee_saved_cny}</b> · 安全温限 <b>${p.max_safe_ambient_c}°C</b></div>
+            <ul style="margin:0 0 12px;padding-left:16px;font-size:12.5px;color:var(--text-2)">${(p.changes || []).map(c => `<li><b>${escHtml(c.designator)}</b>：${escHtml(c.action)}（<code>${escHtml(c.lcsc)}</code>）</li>`).join('')}</ul>
+          </div>
+          <button class="btn-emerald btn-sm" style="width:100%;justify-content:center" onclick="adoptParetoPlan('${escHtml(p.title)}')">⚡ 采纳此方案 · 进入嘉立创审核修复</button>
         </div>`).join('') + '</div></div>';
     }
     box.innerHTML = html;
   } catch (e) {
     box.innerHTML = '<div style="color:var(--rose)">仿真请求异常：' + escHtml(String(e)) + '</div>';
   }
+}
+
+function updateThermalSlider(val) {
+  const th = window._lastThermal;
+  const badge = document.getElementById('taLiveBadge');
+  if (!th || !badge) return;
+  const ta = Number(val);
+  const tj = ta + th.p_loss_w * th.r_theta_ja;
+  if (tj >= th.tj_max_c) {
+    badge.className = 'badge 致命';
+    badge.textContent = `Ta = ${ta}°C → Tj = ${tj.toFixed(1)}°C（⚠️ 超过 ${th.tj_max_c}°C 触发热关断！）`;
+  } else if (tj >= th.tj_max_c - 15) {
+    badge.className = 'badge 警告';
+    badge.textContent = `Ta = ${ta}°C → Tj = ${tj.toFixed(1)}°C（接近热极限，建议加强散热）`;
+  } else {
+    badge.className = 'badge 建议';
+    badge.textContent = `Ta = ${ta}°C → Tj = ${tj.toFixed(1)}°C（热安全裕量充足）`;
+  }
+}
+
+function adoptParetoPlan(title) {
+  showToast('已选定【' + title + '】，正在打开修改前审核确认卡片...', 'ok');
+  const navs = document.querySelectorAll('.nav-item');
+  switchTab('workbench', navs[0]);
+  setTimeout(() => requestFixWithConfirm(), 350);
 }
 
 function filterSev(sev) {
@@ -1762,6 +1815,31 @@ init().then(() => {
       switchTab('rules', navs[3]);
       if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' });
       await sleep(5000);
+    })();
+  } else if (demoMode === '5') {
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const navs = document.querySelectorAll('.nav-item');
+    const mainEl = document.querySelector('.main');
+    (async () => {
+      await sleep(900);
+      const sel = document.getElementById('caseSelect');
+      const badgeOpt = Array.from(sel.options).find(o => o.text.includes('SmartBadge-Rev4-PreTapeout'));
+      if (badgeOpt) { sel.value = badgeOpt.value; document.getElementById('targetInput').value = badgeOpt.value; }
+      switchTab('physics', navs[3]);
+      await runPhysicsSim();
+      await sleep(3200);
+      // Slide enclosure temperature live from 25C -> 55C -> 70C so viewer sees thermal shutdown warning trigger LIVE!
+      const sl = document.getElementById('taSlider');
+      if (sl) {
+        sl.value = 55; updateThermalSlider(55);
+        await sleep(2400);
+        sl.value = 70; updateThermalSlider(70);
+        await sleep(2200);
+      }
+      if (mainEl) mainEl.scrollTo({ top: 430, behavior: 'smooth' });
+      await sleep(4500);
+      if (mainEl) mainEl.scrollTo({ top: 960, behavior: 'smooth' });
+      await sleep(4500);
     })();
   }
 });
